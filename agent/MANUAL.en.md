@@ -450,6 +450,7 @@ Stay on (sleep/display/hibernate "Never", Wi-Fi power saving, wired network) · 
 | `update: ...` | Something from auto-update |
 
 ## 4. Common questions
+- **Can I see the code?** → Yes. This PC program (the same files that get installed) is open source under Apache 2.0: https://github.com/neverdownpc/agent — anyone can read and check it. The relay server and phone app aren't open source. The NeverDownPC name and logo aren't covered by the license.
 - **I turned off "Stay awake" but the PC doesn't sleep** → if Windows sleep is "Never" it never sleeps (section 2). To let it sleep: Settings › System › Power.
 - **"Relaunch Claude app if it closes" is on but the app is closed** → if the PC is asleep/off the agent is paused too. If it's on, look for a `heal:` line and whether the app was missing on two checks.
 - **A scheduled task didn't run** → the cause in AI work › Scheduled tasks (asleep, off, skip reason). Asleep → "Wake before scheduled tasks" + wake timers. Skipped `global_limit` = the Claude app's concurrency limit.
