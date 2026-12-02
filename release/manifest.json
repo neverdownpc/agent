@@ -1,5 +1,5 @@
 {
- "version": "20261202T2110",
+ "version": "20261202T2116",
  "files": {
   "agent.mjs": "05f153798b9cc1fffcf72d08a00e267e37f1a59edfdd38819a590b390fdd71b9",
   "store.mjs": "40ea1a026b7b92a8508f7747d2371d6b9f5cc44d64449fc535d687291a762c1a",
@@ -59,7 +59,7 @@
   "MANUAL.en.md": "043cb7023350ca352863ba6a04d33095ba268181cceaca1589ddca415814b93f"
  },
  "stage": {
-  "until": "2026-12-03T21:10:10.306Z",
+  "until": "2026-12-03T21:16:07.086Z",
   "devs": [
    "c9a146fb015c9467"
   ]
