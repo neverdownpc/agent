@@ -1,0 +1,38 @@
+name: Bug report · 버그 신고
+description: Something in the PC agent doesn't work as it should · PC 프로그램이 제대로 안 돼요
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security problems: please don't post them here** — use the repository's **Security** tab → "Report a vulnerability" (private). Ideas and questions: "Community feedback" in the NeverDownPC app.
+        **보안 문제는 여기 쓰지 마세요** — 저장소 **Security** 탭 → 「Report a vulnerability」(비공개 제보)로 보내 주세요. 기능 제안·질문은 NeverDownPC 앱 안 「모두의 의견」으로.
+  - type: input
+    id: agent
+    attributes:
+      label: Agent version · 에이전트 판
+      description: The latest `homebase agent <version>` line in `%USERPROFILE%\.homebase\agent.log` · `%USERPROFILE%\.homebase\agent.log`의 마지막 `homebase agent <판>` 줄
+      placeholder: "0.11.20"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version · 윈도 판
+      description: Settings › System › About · 설정 › 시스템 › 정보
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+  - type: textarea
+    id: symptom
+    attributes:
+      label: What happened · 증상
+      description: What you expected, what happened instead, and when · 기대한 것, 실제로 일어난 것, 언제였는지
+    validations:
+      required: true
+  - type: textarea
+    id: sent
+    attributes:
+      label: "`hb sent` output (optional) · `hb sent` 결과(선택)"
+      description: Run `hb sent` on the PC and paste the result. Secret values are already masked in it. It can still show your PC name, project folder names or session titles — this page is public, so remove anything you don't want others to see. · PC에서 `hb sent`를 실행해 붙여 넣어 주세요. 비밀 값은 이미 가려져 나와요. PC 이름·프로젝트 폴더 이름·세션 제목은 보일 수 있어요 — 이 글은 누구나 보니 남이 보면 안 되는 건 지우고 올려 주세요.
+      render: text

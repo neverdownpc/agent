@@ -1,0 +1,2 @@
+# Keep every file byte-for-byte as in the install bundle (no line-ending conversion), so SHA-256 values match release/manifest.json
+* -text
