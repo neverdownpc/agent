@@ -1,5 +1,5 @@
 {
- "version": "20261203T1307",
+ "version": "20261203T1313",
  "files": {
   "agent.mjs": "a0fa219f76a8f8311bd55a00d5f615bb56b26441ac46f4ed5807671f3be25ca2",
   "store.mjs": "40ea1a026b7b92a8508f7747d2371d6b9f5cc44d64449fc535d687291a762c1a",
@@ -56,11 +56,11 @@
   "awake.ps1": "665db0781e6e55fcd4148bd286e6dbc3ca84ed7dcf3b226ef394b35481f5f26a",
   "uninstall.ps1": "8691c314091d10cb728aee405078c5d3bdfa632e6b8f5cd56a94a07c323090b5",
   "SKILL.md": "d4ce7abe6ae2b48f38aeb8bef4709ee3c93516c4a93c9cc2fa808ef5b90f796b",
-  "MANUAL.md": "16a53ebd81e150d1f4e8dc900c791ae0a86aeff29cb992e44cc1cf4055a79ebd",
-  "MANUAL.en.md": "796913716a7cc72a11f6c5ed00b27731683c19339b4e4c13e1ca676f00b39bdd"
+  "MANUAL.md": "23641f8de0ee7eafe50a0a96bcff7e6649217eac0bb3b3a91b9a68cb2428630e",
+  "MANUAL.en.md": "7fb85ea288ba40ae8aa82c5d11dcb957857552adcd1810621e3622be2a3fd158"
  },
  "stage": {
-  "until": "2026-12-04T12:49:20.562Z",
+  "until": "2026-12-04T13:13:33.378Z",
   "devs": [
    "c9a146fb015c9467"
   ]
