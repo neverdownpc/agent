@@ -210,8 +210,10 @@ export function readAppSessions(openRequests = new Map(), life = null, ry = null
     else if (ts.state === "busy") { const last = ts.realAt || Math.max(j.lastActivityAt, ts.mtime || 0); state = now - last < 10 * 60e3 ? "running" : "stopped"; if (state === "stopped" && ts.realAt) since = ts.realAt; } // D1: 진짜 활동 기준
     else if (ans) { state = "waiting_answer"; since = ans; }
     const auth = ts.state === "auth" ? new Date(Date.parse(ts.at || "") || j.lastActivityAt).toISOString() : null; // 로그인 만료로 멈춘 시각
-    const lifeLost = life ? lostSessions(life, [j]).size > 0 && !((ry && ry.attach && ry.attach.get(String(j.sessionId))) >= life.startAt) : false; // 앱이 다시 켜진 뒤 Remote Control이 다시 붙은 기록(attached)이 있으면 끊김 아님(2026-12-03 — 도우미가 살린 뒤에도 카드가 남던 일 보강)
-    const memLost = !lifeLost && ry && j.sessionId !== skipLocal && !j.scheduledTaskId ? yieldedSince(ry, String(j.sessionId), linksOf(j)) : null;
+    // 도우미 세션(지금 것·바뀌기 전 옛 것 — 첫 말이 도우미 표시)은 폰 연결 끊김으로 안 셈: 할 일이 없는 세션이라 카드·다시 붙이기 대상이 아님(지금 도우미는 따로 「잠듦」으로 보여 줌)
+    const helperS = (skipLocal && j.sessionId === skipLocal) || firstUserMarked(j.cliSessionId || j.lastAssistantCliSessionId);
+    const lifeLost = life && !helperS ? lostSessions(life, [j]).size > 0 && !((ry && ry.attach && ry.attach.get(String(j.sessionId))) >= life.startAt) : false; // 앱이 다시 켜진 뒤 Remote Control이 다시 붙은 기록(attached)이 있으면 끊김 아님
+    const memLost = !lifeLost && ry && !helperS && !j.scheduledTaskId ? yieldedSince(ry, String(j.sessionId), linksOf(j)) : null;
     const rcLost = lifeLost || !!memLost;
     // 다시 붙음: 앱이 다시 켜질 때 폰과 연결돼 있던 세션인데 그 뒤 폰 연결이 다시 켜짐 → NeverDownPC 「다시 붙이기」로 깨운 건지 확인
     let rcBackBy = null;
