@@ -87,9 +87,18 @@ export function isClaude(p) {
   return /^claude(\.exe)?$/i.test(n) || /\\(windowsapps\\claude_|anthropicclaude\\|claude-code\\)/i.test(pa);
 }
 // ChatGPT 데스크톱 앱(스토어 OpenAI.Codex의 ChatGPT.exe)·Codex CLI(codex.exe) — 2026-11-28 감사 E11: 「다른 프로그램」 닫기 후보에 들 수 있던 것
+// 대화가 명령을 돌릴 때 쓰는 실행 환경(OpenAI.CodexPrimaryRuntime의 pwsh·node 등)은 앱이 아님 — 대화가 띄운 개발 서버가 여기서 돎
 export function isCodexApp(p) {
   const n = String(p.name || ""), pa = String(p.path || "");
-  return /^(chatgpt|codex)(\.exe)?$/i.test(n) || /\\windowsapps\\openai\./i.test(pa);
+  return /^(chatgpt|codex)(\.exe)?$/i.test(n) || (/\\windowsapps\\openai\./i.test(pa) && !/\\windowsapps\\openai\.codexprimaryruntime/i.test(pa));
+}
+// ChatGPT 대화가 띄운 일: ChatGPT 앱 바로 아래가 셸이고, 그 셸이 앱 자신의 도구를 띄우는 게 아님
+const SHELL = /^(pwsh|powershell|cmd|bash|sh|zsh)(\.exe)?$/i;
+export function codexWork(p, ix) {
+  if (isCodexApp(p)) return false;
+  let c = p, q = ix.parent(p), d = 0;
+  while (q && d++ < 40) { if (isCodexApp(q)) return SHELL.test(String(c.name || "")) && !/openai\.codex_|launch_codex_app_tools/i.test(String(c.cmd || "")); c = q; q = ix.parent(q); }
+  return false;
 }
 export function hasLiveCodex(p, ix) {
   let q = ix.parent(p), d = 0;
@@ -123,9 +132,10 @@ export function folderOf(p, dirs) {
 }
 
 // 한 번 읽은 목록 → AI가 남긴 묶음(뿌리별)과 다른 프로그램 후보. st: 앞 목록의 CPU 시간·본 적 있는 AI 프로그램을 기억(호출 사이에 유지)
-export function analyze(snap, st, { dirs = [], now = Date.now(), tune = {}, busyDirs: bd = [], marks = null } = {}) {
+// codex: ChatGPT 대화가 남긴 것도 찾기(대화가 띄운 일을 기억 · cxDirs = ChatGPT 대화의 작업 폴더) · codexBusy: 지금 일하는 ChatGPT 대화가 있음(그동안은 대화가 띄운 일을 모두 「지금 쓰는 중」으로)
+export function analyze(snap, st, { dirs = [], now = Date.now(), tune = {}, busyDirs: bd = [], marks = null, codex = false, cxDirs = [], codexBusy = false } = {}) {
   const procs = (snap && snap.procs) || [], cores = Math.max(1, Number(snap && snap.cores) || 1), gpu = (snap && snap.gpu) || {};
-  st.aiSeen = st.aiSeen || new Map(); st.prevCpu = st.prevCpu || new Map(); st.groups = st.groups || {}; st.prevIo = st.prevIo || new Map(); st.hist = st.hist || {}; st.quiet = st.quiet || {};
+  st.aiSeen = st.aiSeen || new Map(); st.cxSeen = st.cxSeen || new Map(); st.prevCpu = st.prevCpu || new Map(); st.groups = st.groups || {}; st.prevIo = st.prevIo || new Map(); st.hist = st.hist || {}; st.quiet = st.quiet || {};
   const busyDirs = new Set(bd || []); // 지금 일하는 Claude 세션의 작업 폴더(소문자 전체 경로)
   const ix = indexProcs(procs), dt = st.prevAt ? (now - st.prevAt) / 1000 : 0;
   const cpuPct = new Map();
@@ -138,11 +148,16 @@ export function analyze(snap, st, { dirs = [], now = Date.now(), tune = {}, busy
   // AI 것 기억: 지금 살아 있는 Claude 아래에 있는 프로그램
   const live = new Set();
   for (const p of procs) if (!isClaude(p) && !isSelf(p) && hasLiveClaude(p, ix)) { live.add(keyOf(p)); st.aiSeen.set(keyOf(p), now); }
-  for (const p of procs) if (isCodexApp(p) || hasLiveCodex(p, ix)) live.add(keyOf(p)); // ChatGPT 앱과 그 아래(도는 대화의 명령) — 닫기 후보 아님 · 「AI가 남긴 것」 기억엔 안 넣음(아직 검증 전)
-  for (const [k, t] of st.aiSeen) if (now - t > 3 * 86400e3) st.aiSeen.delete(k);
-  while (st.aiSeen.size > 5000) st.aiSeen.delete(st.aiSeen.keys().next().value);
-  const can = (p) => !isClaude(p) && !isWindows(p) && !isSelf(p) && !p.win && !live.has(keyOf(p));
-  const direct = (p) => can(p) && (st.aiSeen.has(keyOf(p)) || !!folderOf(p, dirs));
+  // ChatGPT 앱과 그 아래 — 앱 자신·도구는 늘 후보 아님 · 대화가 셸로 띄운 일은 앱이 계속 붙잡고 있어(대화가 끝나도 셸이 남음) 지금 일하는 대화가 있을 때만 「쓰는 중」
+  for (const p of procs) if (isCodexApp(p) || hasLiveCodex(p, ix)) {
+    if (codex && !isSelf(p) && codexWork(p, ix)) { st.cxSeen.set(keyOf(p), now); if (codexBusy) live.add(keyOf(p)); }
+    else live.add(keyOf(p));
+  }
+  for (const M of [st.aiSeen, st.cxSeen]) { for (const [k, t] of M) if (now - t > 3 * 86400e3) M.delete(k); while (M.size > 5000) M.delete(M.keys().next().value); }
+  const cxD = codex ? cxDirs || [] : [], allDirs = (dirs || []).concat(cxD);
+  const can = (p) => !isClaude(p) && !isCodexApp(p) && !isWindows(p) && !isSelf(p) && !p.win && !live.has(keyOf(p));
+  const direct = (p) => can(p) && (st.aiSeen.has(keyOf(p)) || !!folderOf(p, dirs) || (codex && (st.cxSeen.has(keyOf(p)) || !!folderOf(p, cxD))));
+  const isCx = (p) => codex && !st.aiSeen.has(keyOf(p)) && (st.cxSeen.has(keyOf(p)) || (!!folderOf(p, cxD) && !folderOf(p, dirs))); // 어느 AI가 남겼나(꼬리표)
   // 남은 프로그램이 띄운 하위 프로그램도 같이(예: 남은 시험 서버 node가 띄운 php — 그 php 명령줄엔 작업 폴더가 없을 수 있음)
   const leftSet = new Set(), kids = new Map();
   for (const p of procs) { const q = ix.parent(p); if (q) { const a = kids.get(q.id) || []; a.push(p); kids.set(q.id, a); } }
@@ -156,7 +171,8 @@ export function analyze(snap, st, { dirs = [], now = Date.now(), tune = {}, busy
     let r = p, q = ix.parent(p), d = 0;
     while (q && d++ < 40 && leftover(q)) { r = q; q = ix.parent(q); }
     const gk = keyOf(r);
-    const g = groups.get(gk) || { key: gk, root: r.id, pp: r.pp, start: r.start || null, names: new Set(), pids: [], keys: [], n: 0, cpu: 0, cpuKnown: true, ramMb: 0, gpuMb: 0, folder: folderOf(r, dirs) || folderOf(p, dirs), exe: lower(r.path || r.name), ioKb: 0, ioKnown: true, kidAt: 0, tool: null };
+    const g = groups.get(gk) || { key: gk, root: r.id, pp: r.pp, start: r.start || null, names: new Set(), pids: [], keys: [], n: 0, cpu: 0, cpuKnown: true, ramMb: 0, gpuMb: 0, folder: folderOf(r, allDirs) || folderOf(p, allDirs), exe: lower(r.path || r.name), ioKb: 0, ioKnown: true, kidAt: 0, tool: null, cx: 0 };
+    if (isCx(p)) g.cx++;
     const io = ioD.get(keyOf(p)); if (io == null) g.ioKnown = false; else g.ioKb += io;
     if (p !== r && p.start) g.kidAt = Math.max(g.kidAt, Date.parse(p.start) || 0);
     if (!g.tool) g.tool = toolKind(p);
@@ -191,7 +207,7 @@ export function analyze(snap, st, { dirs = [], now = Date.now(), tune = {}, busy
     const devKind = /\bmcp\b|mcp-server|modelcontextprotocol/i.test(g.cmds.join(" ")) ? "mcp" : /chrome|msedge|chromium|firefox/i.test(g.exe) ? "browser" : DEV_RE.test(g.cmds.join(" ")) ? "dev" : null;
     const J2 = judge2({ tool: g.tool, busyDir: !!(g.folder && busyDirs.has(g.folder)), kidMins, ioKb, cpuHist: hist, quietMins: Math.floor((now - st.quiet[g.key]) / 60e3), hasPrev: dt > 0, cores, mins: g.start ? Math.floor((now - Date.parse(g.start)) / 60e3) : 0, devKind, keep, refused });
     if (keep || refused) { J.label = "use"; J.why = [keep ? "kept" : "refused"]; } // 회원 표시는 지금 규칙에도 바로(안전 쪽)
-    out.push({ label2: J2.label, why2: J2.why, kind: kindCodeOf(g.tool, g.cmds), sig, label: J.label, lwhy: J.why, quietMins: J.quietMins, kidMins, ioKb, tool: g.tool, cpuHist: hist.slice(-6), key: g.key, root: g.root, start: g.start, names: [...g.names].slice(0, 6), pids: g.pids.slice(0, 200), keys: g.keys.slice(0, 200), rootKey: g.key, n: g.n, cpu: Math.round(g.cpu * 10) / 10, ramMb: Math.round(g.ramMb), gpuMb: Math.round(g.gpuMb), folder: g.folder, why, mins: since ? Math.floor((now - since) / 60e3) : 0 });
+    out.push({ ai: g.cx * 2 > g.n ? "cx" : "cl", label2: J2.label, why2: J2.why, kind: kindCodeOf(g.tool, g.cmds), sig, label: J.label, lwhy: J.why, quietMins: J.quietMins, kidMins, ioKb, tool: g.tool, cpuHist: hist.slice(-6), key: g.key, root: g.root, start: g.start, names: [...g.names].slice(0, 6), pids: g.pids.slice(0, 200), keys: g.keys.slice(0, 200), rootKey: g.key, n: g.n, cpu: Math.round(g.cpu * 10) / 10, ramMb: Math.round(g.ramMb), gpuMb: Math.round(g.gpuMb), folder: g.folder, why, mins: since ? Math.floor((now - since) / 60e3) : 0 });
   }
   for (const k of Object.keys(st.groups)) if (!groups.has(k)) delete st.groups[k];
   for (const k of Object.keys(st.hist)) if (!groups.has(k)) { delete st.hist[k]; delete st.quiet[k]; }

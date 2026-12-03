@@ -19,6 +19,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRollup, addHeld } from "./rollup.mjs";
 import { analyze as wasteAnalyze, cpuWattSlope, ramEpisodeStep, ssdStreakStep, tuneAfterNone, WASTE, codeProcIndex, procForSession, tidyPrefs, tidyDue, applyTidyPref, TIDY_PREF_RE, TIDY, browserMem, markSig, KIND_CODES } from "./waste.mjs";
+import { MC, MC_PREF_RE, MC_MODES, mcPrefs, applyMcPref, lowStep as mcLowStep, mcPick, mcGate, mcRegret, kindTally } from "./memclose.mjs"; // 메모리가 모자라면 고른 종류 닫기
 import { startRcServers } from "./rc-server.mjs";
 import { runChecks, runWifiPowerFix } from "./checks.mjs";
 import { readAppSessions, sessionMovedOn, sessionInfo, findInstallSession, helperInfo, sessionSig, helperAsks, projectDirs, finishedSessions, archivedCount, busySessionDirs } from "./sessions.mjs";
@@ -57,7 +58,7 @@ const LOG_PATH = path.join(DATA, "agent.log");
 // 밖에 적는 명령은 별칭으로, 웹 설치판이 있던 PC면 옛 작업·옛 프로그램만 치움(연결·기록 그대로) — 옛 판이 47800을 비우게 listen 전에
 const STORE = detectStore(HERE);
 if (STORE.store) { try { migrateFromWeb(DATA, { log }); } catch (e) { log("store: move from the web install failed", String(e).slice(0, 160)); } }
-const VERSION = "0.11.20"; // 0.11.20: 주석·설명서 정리 · 파일 머리말 Apache-2.0(PC 프로그램 공개 — 코드 동작은 0.11.19와 같음) · 0.11.19: PC 다시 시작도 PC가 고정한 패스키로 직접 확인(직접 보낼 때·AI 요청 승인 때 · 모르는 패스키면 바로 한 번 다시 맞춤) · 0.11.18: 한도 뒤 세션 살리기(3일 넘은 한도 세션 · 한도 중 도우미 조치 기다림 · 풀리면 셈 비움 · 다시 켜짐 24시간 · 풀리기 ±30분 잠들지 않게 · attached면 끊김 아님) · Codex 승인 훅은 도구 종류만 · 사건에 대화 번호 없음 · 0.11.17: 기록이 조용한 미완료 차례를 멈춤 경고 대신 진행 중 안내로 표시 · 0.11.16: Codex PermissionRequest 즉시 감지·승인 알림·승인 대기 세션 표시 // 0.11.15: ChatGPT만 쓰는 PC 짝 맞추기 1단계 — 예약 작업 전에 깨우기가 ChatGPT 예약 작업도 · Claude 없는 PC엔 사용량 보기(Claude 설정 파일)를 켜지 않음 · 점검표 rc_server도 「해당 없음」 · 0.11.14: Claude 앱이 없는 PC는 claudeApp을 안 보내고 다시 켜지 않음 · 0.11.13: 「QR 한 번」 설치·연결 — 토큰 없이 설치한 PC는 화면에 연결 QR(127.0.0.1/adopt) · hb adopt · 0.11.12: 질문 단추(wrap_up ask)로 끝난 차례도 「대답 기다림」(앱이 completed로 적어도) · 0.11.11: Microsoft Store판 준비(스토어판이면 자체 업데이트 끔 · 별칭 · 웹 설치판에서 옮기기 · 지킴이 작업 · 첫 연결 — 웹 설치판엔 깨우기 작업이 NeverDownPC가 없으면 스스로 지워지는 것만) · 0.11.10: 강제로 닫기는 한 번 더 묻고(정중한 닫기 실패한 「남은 것」만 · --force · 닫기 직전 다시 확인) · 0.11.9: 메모리 정리 2단계(그림자 판단 · 보호 12가지 · hb waste-keep/skip · 정중한 닫기만 · 후회 · 안전 신호 개수) · 0.11.8: 알림 고치기(D1 대화 기록에만 적힌 줄 건너뛰기 · resumedBy · hb limit-stalled · claude_limit) · 0.11.7: 메모리 정리 · 수시 정리 · 끝난 세션 저절로 보관(claude_tidy — 기본 끔) · 정리 결과 tidy · 0.11.6: hb sent — 폴더 없는 프로그램 이름(codex.exe 등)은 경로 모양으로 세지 않고 따로 한 줄(2026-11-27 이 PC에서 확인) · 0.11.5: 방금 보낸 것 보기(hb sent — 마지막 소식 본문을 메모리에만, 127.0.0.1 /api/sent, 보안 값 가림 · 2026-11-27) · 0.11.4: VBScript 없이 띄우기 — 예약 작업 3개(에이전트·지킴이·깨우기)를 wscript + .vbs 대신 conhost --headless로, 옛 설치는 켤 때 install.ps1 -Migrate로 옮김(2026-11-27) · 0.11.3: 잠금 켠 PC — 예약 작업으로 돈 Claude 세션의 작업 id(sessions[].task)도 표식으로(2026-11-26 실제 저장소 확인) · 0.11.2: 윈도 보안 확인과 멈춤(winsec.ps1·winsec.mjs — 위협이면 원격 조치·새 폰 연결·저절로 살리기·도우미 넣기 멈춤, 2026-11-26) · 0.11.1: 서버도 못 읽게 2단계 — 이름 잠그기(seal.mjs · pref_seal_on/off · 표식 비밀도 감싸 넘김, 2026-11-26) · 0.11.0: 서버도 못 읽게 1단계 — 자료 열쇠(datakey.json · 자격 있는 폰에 감싸 넘기기 · 폰 지우면 새 판, 2026-11-26) · 0.10.27: 열쇠 복제 알아채기(이어 가는 값 chain.json — 2026-11-26) · 0.10.26: 도우미 스킬 머리글 model·effort · /homebase 직접 부름 알아채기(2026-11-26)n
+const VERSION = "0.11.21"; // 0.11.21: 메모리가 모자라면 고른 종류 닫기(mem_close — 기본 끔 · 폰 서명 · 서버 스위치 shadow·live·off · 잘못 닫으면 그 종류 멈춤) · ChatGPT 대화가 남긴 프로그램 찾기(어느 AI 꼬리표 · 대화 작업 폴더) · 정리 목록 종류별 숫자 · 0.11.20: 주석·설명서 정리 · 파일 머리말 Apache-2.0(PC 프로그램 공개 — 코드 동작은 0.11.19와 같음) · 0.11.19: PC 다시 시작도 PC가 고정한 패스키로 직접 확인(직접 보낼 때·AI 요청 승인 때 · 모르는 패스키면 바로 한 번 다시 맞춤) · 0.11.18: 한도 뒤 세션 살리기(3일 넘은 한도 세션 · 한도 중 도우미 조치 기다림 · 풀리면 셈 비움 · 다시 켜짐 24시간 · 풀리기 ±30분 잠들지 않게 · attached면 끊김 아님) · Codex 승인 훅은 도구 종류만 · 사건에 대화 번호 없음 · 0.11.17: 기록이 조용한 미완료 차례를 멈춤 경고 대신 진행 중 안내로 표시 · 0.11.16: Codex PermissionRequest 즉시 감지·승인 알림·승인 대기 세션 표시 // 0.11.15: ChatGPT만 쓰는 PC 짝 맞추기 1단계 — 예약 작업 전에 깨우기가 ChatGPT 예약 작업도 · Claude 없는 PC엔 사용량 보기(Claude 설정 파일)를 켜지 않음 · 점검표 rc_server도 「해당 없음」 · 0.11.14: Claude 앱이 없는 PC는 claudeApp을 안 보내고 다시 켜지 않음 · 0.11.13: 「QR 한 번」 설치·연결 — 토큰 없이 설치한 PC는 화면에 연결 QR(127.0.0.1/adopt) · hb adopt · 0.11.12: 질문 단추(wrap_up ask)로 끝난 차례도 「대답 기다림」(앱이 completed로 적어도) · 0.11.11: Microsoft Store판 준비(스토어판이면 자체 업데이트 끔 · 별칭 · 웹 설치판에서 옮기기 · 지킴이 작업 · 첫 연결 — 웹 설치판엔 깨우기 작업이 NeverDownPC가 없으면 스스로 지워지는 것만) · 0.11.10: 강제로 닫기는 한 번 더 묻고(정중한 닫기 실패한 「남은 것」만 · --force · 닫기 직전 다시 확인) · 0.11.9: 메모리 정리 2단계(그림자 판단 · 보호 12가지 · hb waste-keep/skip · 정중한 닫기만 · 후회 · 안전 신호 개수) · 0.11.8: 알림 고치기(D1 대화 기록에만 적힌 줄 건너뛰기 · resumedBy · hb limit-stalled · claude_limit) · 0.11.7: 메모리 정리 · 수시 정리 · 끝난 세션 저절로 보관(claude_tidy — 기본 끔) · 정리 결과 tidy · 0.11.6: hb sent — 폴더 없는 프로그램 이름(codex.exe 등)은 경로 모양으로 세지 않고 따로 한 줄(2026-11-27 이 PC에서 확인) · 0.11.5: 방금 보낸 것 보기(hb sent — 마지막 소식 본문을 메모리에만, 127.0.0.1 /api/sent, 보안 값 가림 · 2026-11-27) · 0.11.4: VBScript 없이 띄우기 — 예약 작업 3개(에이전트·지킴이·깨우기)를 wscript + .vbs 대신 conhost --headless로, 옛 설치는 켤 때 install.ps1 -Migrate로 옮김(2026-11-27) · 0.11.3: 잠금 켠 PC — 예약 작업으로 돈 Claude 세션의 작업 id(sessions[].task)도 표식으로(2026-11-26 실제 저장소 확인) · 0.11.2: 윈도 보안 확인과 멈춤(winsec.ps1·winsec.mjs — 위협이면 원격 조치·새 폰 연결·저절로 살리기·도우미 넣기 멈춤, 2026-11-26) · 0.11.1: 서버도 못 읽게 2단계 — 이름 잠그기(seal.mjs · pref_seal_on/off · 표식 비밀도 감싸 넘김, 2026-11-26) · 0.11.0: 서버도 못 읽게 1단계 — 자료 열쇠(datakey.json · 자격 있는 폰에 감싸 넘기기 · 폰 지우면 새 판, 2026-11-26) · 0.10.27: 열쇠 복제 알아채기(이어 가는 값 chain.json — 2026-11-26) · 0.10.26: 도우미 스킬 머리글 model·effort · /homebase 직접 부름 알아채기(2026-11-26)n
 
 function log(...a) {
   const line = `${new Date().toISOString()} ${a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ")}\n`;
@@ -638,7 +639,7 @@ function summary() {
     agentVersion: VERSION,
     e2e: { v: 1, e: dataKey.epoch() },
     ...(winsecNow ? { winsec: { s: winsecNow.s, at: winsecNow.at } } : {}), // 윈도 보안 상태 종류와 그 상태가 된 시각만 // 서버도 못 읽게 — 자료 열쇠 판 번호(폰이 「받았나」를 맞춰 봄 · 값 자체는 안 나감)
-    prefs: { codexHelper: codexInstalled() ? config.codexHelper !== false : undefined, keepAwake: config.keepAwake !== false, relaunch: config.heal.relaunchClaudeApp !== false, auto: autoPrefs(config), remoteActions: config.remoteActions !== false, rcServer: !!config.rcServer.enabled, pausedUntil: isPaused() ? config.pausedUntil : null, wakeForSched: config.wakeForSched === true, showNames: config.showNames === true, seal: config.seal === true, usageMeter: config.usageMeter === true, myProgs: config.myProgs === true, tidy: tidyPrefs(config), claudeAutoContinue: claudeAutoContinue() }, // myProgs: 내 프로그램 지켜보기(기본 끔)
+    prefs: { codexHelper: codexInstalled() ? config.codexHelper !== false : undefined, keepAwake: config.keepAwake !== false, relaunch: config.heal.relaunchClaudeApp !== false, auto: autoPrefs(config), remoteActions: config.remoteActions !== false, rcServer: !!config.rcServer.enabled, pausedUntil: isPaused() ? config.pausedUntil : null, wakeForSched: config.wakeForSched === true, showNames: config.showNames === true, seal: config.seal === true, usageMeter: config.usageMeter === true, myProgs: config.myProgs === true, tidy: tidyPrefs(config), memClose: (() => { const m = mcPrefs(config); return { on: m.on, kinds: m.kinds, stopped: Object.keys(m.stopped), mode: memCloseMode, today: autoMem && autoMem.n ? autoMem.n.mem_close || 0 : 0 }; })(), claudeAutoContinue: claudeAutoContinue() }, // myProgs: 내 프로그램 지켜보기(기본 끔)
     ...(config.usageMeter === true ? { usage: usageSummary() } : {}), // Claude 사용량(켰을 때만)
     wake: { timers: wakeTimersState, planned: wakePlan.length, next: wakePlan[0]?.at || null },
     agentStartedAt: startedAt,
@@ -883,7 +884,7 @@ async function runCommand(c) {
   if (winsecThreat() && !SAFE_WHEN_REMOTE_OFF.includes(c.action)) { log("remote action paused (windows security threat)", c.action, c.id); return cmdReport(c.id, "failed", WS_STOP_MSG); } // 끄기·멈춤·취소·다시 점검은 그대로
   if (config.remoteActions === false && !SAFE_WHEN_REMOTE_OFF.includes(c.action)) return cmdReport(c.id, "failed", "이 PC는 「폰에서 원격 조치 받기」가 꺼져 있어요(다시 켜기는 PC 앞에서 hb remote on)");
   // 위험한 조치는 이 PC가 믿는 폰의 서명이 있어야 실행(중계 서버가 털려도 가짜 명령은 거절)
-  if (SIGNED_ACTIONS.includes(c.action) || AUTO_SCH_RE.test(c.action) || askCodeOf(c.action)) {
+  if (SIGNED_ACTIONS.includes(c.action) || AUTO_SCH_RE.test(c.action) || askCodeOf(c.action) || MC_PREF_RE.test(c.action)) {
     const v = await phoneKeys.verify(config.relay.deviceId, c);
     if (!v.ok) { log("remote action refused", c.action, c.id, v.why); return cmdReport(c.id, "failed", "서명이 맞지 않아 실행하지 않았어요 — " + v.why); }
     log("remote action signed by", v.phone);
@@ -980,6 +981,7 @@ async function runCommand(c) {
     config.seal = on; dataKey.resetSent(); setTimeout(checkAgents, 500);
     return prefDone(on ? "서버도 못 읽게 잠그기 — 켬" : "서버도 못 읽게 잠그기 — 끔");
   }
+  if (MC_PREF_RE.test(c.action)) { const r = applyMcPref(config, c.action); config.memClose = r.memClose; mcLow.since = null; return prefDone(r.msg); } // 메모리가 모자라면 고른 종류 닫기
   if (TIDY_PREF_RE.test(c.action)) { const r = applyTidyPref(config, c.action); config.tidy = r.tidy; if (c.action === "pref_tidy_off") wstat("off"); return prefDone(r.msg); } // 수시 정리(2026-11-27)
   if (c.action === "pref_names_on" || c.action === "pref_names_off") { config.showNames = c.action.endsWith("_on"); setTimeout(checkAgents, 500); return prefDone(config.showNames ? "세션·예약 작업 이름 보이기 — 켬" : "세션·예약 작업 이름 보이기 — 끔"); }
   if (c.action === "pref_usage_on" || c.action === "pref_usage_off") { // Claude 사용량 보기 — Claude 설정의 상태 줄을 걸거나 원래대로
@@ -1126,6 +1128,7 @@ async function pushRelay() {
     if (sentSpecs) specsDirty = false;
     const j = await r.json().catch(() => ({}));
     if (j.chain === "ok") chain.commit(chainPair);
+    if (MC_MODES.includes(j.memClose) && j.memClose !== memCloseMode) { memCloseMode = j.memClose; config.memCloseMode = j.memClose; saveConfig(); log("memclose mode " + j.memClose); } // 메모리 닫기 서버 스위치(shadow · live · off)
     relayNextS = Number.isFinite(j.next) ? j.next : 30;
     if (j.dkey === "ok") for (const w of dkWraps) dataKey.markWrapped(w);
     if (sealSent && j.names === "ok") dataKey.markSent(sealSent); // 서버가 맡은 이름 상자는 다음부터 안 실음 // 서버가 맡았다고 한 것만 「감싸 줌」으로
@@ -1494,6 +1497,8 @@ function noteCodexApp(list, err) {
     if (e) { log("codex read", String(e).slice(0, 160)); return; }
     codexLastWrite = new Map((raw.threads || []).filter((t) => t && t.id && Number.isFinite(t.lastWrite)).map((t) => [String(t.id), Number(t.lastWrite)]));
     const sessions = codexSessions(raw, running, Date.now(), config.showNames === true);
+    try { const now0 = Date.now(), act = (raw.threads || []).filter((t) => t && t.cwd && Number(t.archived) !== 1 && now0 - (Number(t.updated_at) > 1e12 ? Number(t.updated_at) : Number(t.updated_at) * 1000) < 7 * 86400e3), low = (d) => String(d).replace(/^\\\\\?\\/, "").replace(/[\\/]+$/, "").toLowerCase(), work = new Set(sessions.filter((q) => /^(running|quiet|waiting_permission)$/.test(q.state)).map((q) => q.id));
+      cxWaste = { dirs: [...new Set(act.map((t) => low(t.cwd)).filter((d) => d.length >= 8))], busyDirs: [...new Set(act.filter((t) => work.has(String(t.id).replace(/[^\w.-]/g, "").replace(/^[.-]+/, "").slice(0, 40))).map((t) => low(t.cwd)))], busy: work.size > 0, at: now0 }; } catch {}
     for (const s of sessions) {
       const p = codexApprovalPending.get(s.id);
       if (!p) continue;
@@ -1639,6 +1644,7 @@ function emitWaste(k, d) {
 }
 function ssdWarnC() { const ds = (nvmePrev?.disks || []).filter((x) => x.warnC); return ds.length ? Math.min(...ds.map((x) => x.warnC)) : null; }
 function noteWasteSample(o) {
+  if (o.memAvailMb != null && o.memTotalMb) mcLowMins = mcLowStep(mcLow, o.memAvailMb, o.memTotalMb, Date.now());
   if (o.memAvailMb != null && o.memTotalMb) ramEpisodeStep(wasteRam, (1 - o.memAvailMb / o.memTotalMb) * 100, localDay());
   if (o.ssdTemp == null) return; // SSD 온도는 1분마다 들어옴 — 없는 칸은 건너뜀(이어짐을 끊지 않음)
   const warn = ssdWarnC(), margin = Number(config.wasteTune?.ssd) || WASTE.ssdMargin;
@@ -1653,7 +1659,8 @@ function scanWaste() {
     if (!snap || !Array.isArray(snap.procs)) return;
     let dirs = []; try { dirs = projectDirs(); } catch {}
     let busyDirs = []; try { busyDirs = busySessionDirs(); } catch {}
-    const r = wasteAnalyze(snap, wasteSt, { dirs, tune: config.wasteTune || {}, busyDirs, marks: wasteMarks() });
+    const cxOn = CX_LEFT_ON && codexInstalled(), cxFresh = cxOn && Date.now() - cxWaste.at < 15 * 60e3; // ChatGPT 대화 기록을 15분 넘게 못 읽었으면 「일하는 중」으로(안전 쪽)
+    const r = wasteAnalyze(snap, wasteSt, { dirs, tune: config.wasteTune || {}, busyDirs: busyDirs.concat(cxFresh ? cxWaste.busyDirs : []), marks: wasteMarks(), codex: cxOn, cxDirs: cxFresh ? cxWaste.dirs : [], codexBusy: !cxFresh || cxWaste.busy });
     try { regretCheck(snap); shadowCount(r); } catch (e) { log("waste2", String(e).slice(0, 120)); } // 2단계: 후회(닫은 뒤 30분 안에 같은 것이 다시 켜짐) · 그림자 판단 — 숫자만
     r.at = new Date().toISOString();
     if (Date.now() - wasteSlope.at > 6 * 3600e3) { try { wasteSlope = { v: cpuWattSlope(rollup.query(168, 1).series || []), at: Date.now() }; } catch { wasteSlope.at = Date.now(); } }
@@ -1686,12 +1693,14 @@ function scanWaste() {
     }
     // ③ 수시 정리: 정리할 게 쌓이면 조용히(폰 알림 없이 홈 카드 · 아침 요약) · 끝난 세션 저절로 보관(켠 PC만)
     try { tidyCheck(r); } catch (e) { log("tidy", String(e).slice(0, 120)); }
+    // ④ 메모리가 모자라면 고른 종류 닫기(저절로 살리기 mem_close — 기본 끔 · 처음엔 그림자)
+    try { memCloseTick(r); } catch (e) { log("memclose", String(e).slice(0, 120)); }
   }).catch((e) => log("waste", String(e).slice(0, 120))).finally(() => { wasteP = null; });
   return wasteP;
 }
 function wasteListing() {
   const r = wasteLast;
-  const ai = (r?.groups || []).filter((g) => g.why.length).map((g, i) => ({ i: i + 1, keys: g.keys || [], rootKey: g.rootKey || null, names: (g.names || []).map((n) => String(n).slice(0, 40)), n: g.n, cpu: g.cpu, ramMb: g.ramMb, gpuMb: g.gpuMb, why: g.why, mins: g.mins, folder: g.folder ? path.basename(g.folder) : null, w: Math.round(wasteSlope.v * g.cpu * 10) / 10, pids: g.pids, root: g.root, label: g.label || "use", lwhy: g.lwhy || ["unsure"], label2: g.label2 || null, why2: g.why2 || [], kind: g.kind || "other", sig: g.sig || null, start: g.start || null, quietMins: g.quietMins || 0, kidMins: g.kidMins ?? null, ioKb: g.ioKb ?? null, tool: g.tool || null, cpuHist: g.cpuHist || [] })); // label: use(사용 중 — 목록에만) · left(남은 것) · spin(헛도는 것 — 알려 주기만)
+  const ai = (r?.groups || []).filter((g) => g.why.length).map((g, i) => ({ i: i + 1, keys: g.keys || [], rootKey: g.rootKey || null, names: (g.names || []).map((n) => String(n).slice(0, 40)), n: g.n, cpu: g.cpu, ramMb: g.ramMb, gpuMb: g.gpuMb, why: g.why, mins: g.mins, folder: g.folder ? path.basename(g.folder) : null, ai: g.ai || "cl", w: Math.round(wasteSlope.v * g.cpu * 10) / 10, pids: g.pids, root: g.root, label: g.label || "use", lwhy: g.lwhy || ["unsure"], label2: g.label2 || null, why2: g.why2 || [], kind: g.kind || "other", sig: g.sig || null, start: g.start || null, quietMins: g.quietMins || 0, kidMins: g.kidMins ?? null, ioKb: g.ioKb ?? null, tool: g.tool || null, cpuHist: g.cpuHist || [] })); // label: use(사용 중 — 목록에만) · left(남은 것) · spin(헛도는 것 — 알려 주기만)
   const room = (r?.room || []).map((x, i) => ({ i: i + 1, keys: x.keys || [], name: String(x.name || "?").slice(0, 40), n: x.n, cpu: x.cpu, ramMb: x.ramMb, gpuMb: x.gpuMb, idle: x.idle, win: x.win, pids: x.pids }));
   const now = Date.now(), recMs = TIDY.recH * 3600e3;
   const ses = (r?.ses || []).map((q, i) => ({ i: i + 1, localId: q.localId, title: q.title, project: q.project, ended: new Date(q.endedAt).toISOString(), endedMins: Math.max(0, Math.round((now - q.endedAt) / 60e3)), ramMb: q.proc.ramMb, rec: now - q.endedAt >= recMs }));
@@ -1792,7 +1801,7 @@ function tidyRoundStart(listed) {
 }
 function tidyRoundAdd(closed) {
   if (!tidyRound) tidyRound = { at: Date.now(), seen: Date.now(), before: null, listed: [], closed: [] };
-  tidyRound.closed.push(...closed.map((x) => ({ n: x.pids.length || 1, cpu: x.cpu || 0, ramMb: x.ramMb || 0, gpuMb: x.gpuMb || 0, mins: x.mins || 0 })));
+  tidyRound.closed.push(...closed.map((x) => ({ n: x.pids.length || 1, cpu: x.cpu || 0, ramMb: x.ramMb || 0, gpuMb: x.gpuMb || 0, mins: x.mins || 0, kind: x.kind || null, ai: x.ai || null })));
   clearTimeout(tidyRound.timer);
   tidyRound.timer = setTimeout(() => tidyFinish("closed", NaN).catch(() => {}), 15 * 60e3); // 도우미가 결과를 안 남기면 15분 뒤 저절로
 }
@@ -1809,7 +1818,7 @@ function tidyFinish(result, sesClaim) {
   if (!R || (!ses && !R.closed.length)) { const rr = result === "closed" ? "none" : result; tidyEvent({ r: rr }); return Promise.resolve({ ok: true, r: rr, ses: 0, claimed }); }
   return new Promise((ok) => setTimeout(ok, 5000)).then(() => { // 꺼진 프로세스의 메모리가 돌아올 틈
     const after = freeMb(), c = R.closed, cpu = Math.round(c.reduce((a, x) => a + x.cpu, 0) * 10) / 10, mins = Math.max(0, ...c.map((x) => x.mins)), w = Math.round(wasteSlope.v * cpu * 10) / 10;
-    const d = { r: "closed", ses, ...(R.before != null ? { availBefore: R.before, availAfter: after } : {}), ...(c.length ? { n: c.reduce((a, x) => a + x.n, 0), cpu, ramMb: c.reduce((a, x) => a + x.ramMb, 0), gpuMb: c.reduce((a, x) => a + x.gpuMb, 0), mins, w, wh: Math.round(w * mins / 60) } : {}) };
+    const d = { r: "closed", ses, ...(R.before != null ? { availBefore: R.before, availAfter: after } : {}), ...(c.length ? { n: c.reduce((a, x) => a + x.n, 0), cpu, ramMb: c.reduce((a, x) => a + x.ramMb, 0), gpuMb: c.reduce((a, x) => a + x.gpuMb, 0), mins, w, wh: Math.round(w * mins / 60), t: kindTally(c.filter((x) => x.kind)) } : {}) };
     tidyEvent(d);
     config.tidyMem = { ...(config.tidyMem || {}), doneAt: Date.now() }; saveConfig(); wstat("acc"); // 받아들임 — 다음 권하기는 간격 뒤
     log("tidy done ses " + ses + " progs " + c.length);
@@ -1824,7 +1833,7 @@ function tidyCheck(r) {
   const memFull = !!memLowNow && amt > 0 && !(config.tidyMem.foundAt && now - config.tidyMem.foundAt < 30 * 60e3); // 메모리 꽉 참 카드에 「끝난 세션 n개 · 남은 프로그램 n개」를 붙이려고(같은 사건 · 숫자만)
   if (tidyDue(config.tidyMem, amt, now, tp) || memFull) {
     config.tidyMem.foundAt = now; saveConfig(); wstat("shown");
-    const e = { src: "homebase", t: new Date(now).toISOString(), kind: "waste_found", id: "tidy@" + new Date(now).toISOString().slice(0, 16), detail: { k: "tidy", ramMb: amt, ses: ses.length, n: progs.reduce((a, g) => a + g.n, 0), busy: busyG.length, w: Math.round(wasteSlope.v * busyG.reduce((a, g) => a + g.cpu, 0) * 10) / 10 } };
+    const e = { src: "homebase", t: new Date(now).toISOString(), kind: "waste_found", id: "tidy@" + new Date(now).toISOString().slice(0, 16), detail: { k: "tidy", ramMb: amt, ses: ses.length, n: progs.reduce((a, g) => a + g.n, 0), busy: busyG.length, w: Math.round(wasteSlope.v * busyG.reduce((a, g) => a + g.cpu, 0) * 10) / 10, ...(progs.length ? { t: kindTally(progs) } : {}) } };
     if (addEvent(e)) { newSinceRelay.push(e); pushSoon(); }
     log("tidy found " + amt + "MB ses " + ses.length + " progs " + progs.length);
   }
@@ -1883,6 +1892,64 @@ function shadowCount(r) { // 그림자: 새 규칙이 「남은 것」이라 했
   const seen = new Set(config.wasteStats.seen || []);
   for (const g of r.groups || []) if (g.label2 === "left" && !seen.has(g.key)) { seen.add(g.key); wstat("shadow", 1, g.kind); }
   config.wasteStats.seen = [...seen].slice(-200);
+}
+// ── 메모리가 모자라면 고른 종류 닫기(저절로 살리기 mem_close) ──
+// 서버 스위치 memClose: shadow(닫았을 것만 셈 — 처음 2주) · live(닫기) · off(모두 멈춤) — 서버가 말하지 않으면 shadow
+// 닫기: 고른 묶음의 「번호|시작 시각」이 그대로일 때만 · 정중한 닫기 → 안 닫히면 다시 확인하고 그 나무만 강제로 · 닫은 것은 30분 지켜봄(같은 것이 다시 켜지면 그 종류 멈춤)
+const CX_LEFT_ON = true; // ChatGPT 대화가 남긴 것도 찾기
+let cxWaste = { dirs: [], busyDirs: [], busy: true, at: 0 }; // ChatGPT 대화의 작업 폴더(소문자 전체 경로 — PC 안에서만) · 지금 일하는 대화가 있나
+let mcLow = {}, mcLowMins = 0, mcBusy = false;
+const mcWatch = [], mcShadowSeen = new Map();
+let memCloseMode = MC_MODES.includes(config.memCloseMode) ? config.memCloseMode : "shadow";
+function mcEvent(d) { const e = { src: "homebase", t: new Date().toISOString(), kind: "auto_done", id: "auto:mem_close@" + new Date().toISOString().slice(0, 16) + ":" + d.r + (d.k ? ":" + d.k : ""), detail: { a: "mem_close", ...d } }; if (addEvent(e)) { newSinceRelay.push(e); pushSoon(); } }
+function memCloseTick(r) {
+  const now = Date.now(), P = mcPrefs(config);
+  for (const k of mcRegret(mcWatch, r.groups || [], now)) { // 잘못 닫음 — 그 종류를 바로 멈추고 알림(회원이 폰에서 그 종류를 다시 골라야 풀림)
+    config.memClose = { ...(config.memClose || {}), stopped: { ...((config.memClose || {}).stopped || {}), [k]: now } }; saveConfig();
+    wstat("mcr"); mcEvent({ r: "stop", why: "regret", k }); log("memclose regret " + k);
+  }
+  const gate = mcGate(mcPrefs(config), memCloseMode, mcLowMins);
+  if ((gate !== "shadow" && gate !== "live") || mcBusy || winsecThreat()) return;
+  if (config.memClose?.lastAt && now - config.memClose.lastAt < 30 * 60e3) return; // 한 번 한 뒤 30분은 쉼
+  const { pick, skip } = mcPick(r.groups || [], P, wasteMarks());
+  if (!pick.length) { log("memclose: low " + mcLowMins + "min · nothing to close " + JSON.stringify(skip)); return; }
+  mcBusy = true;
+  idleMs((ms) => { // 사람이 최근 5분 안에 PC를 썼거나 못 읽으면 안 함(프로그램을 닫는 일이라 모르면 하지 않음)
+    if (ms == null || userBusy(ms)) { mcBusy = false; log("memclose: someone may be using the PC, later"); return; }
+    if (gate === "shadow") { // 닫았을 것만 셈(같은 실행은 하루 한 번) — PC 기록에도 종류·크기만
+      const day = localDay(); let n = 0;
+      for (const g of pick) { const k = day + g.key; if (!mcShadowSeen.has(k)) { mcShadowSeen.set(k, 1); n++; } }
+      while (mcShadowSeen.size > 500) mcShadowSeen.delete(mcShadowSeen.keys().next().value);
+      if (n) { wstat("mcs", n); wasteLog(pick.map((g) => ({ choice: "mc_shadow", kind: g.kind, ai: g.ai, ramMb: g.ramMb, label2: g.label2 }))); log("memclose shadow " + n); }
+      config.memClose = { ...(config.memClose || {}), lastAt: now }; saveConfig(); mcBusy = false; return;
+    }
+    liveKeys(pick.flatMap((g) => g.pids || [])).then((live) => { // 그사이 바뀐 묶음은 빼고, 남은 게 없으면 시도로 세지 않음
+      const ok = pick.filter((g) => mcSame(live, g));
+      if (!ok.length) { mcBusy = false; log("memclose: picked programs changed, skip"); return; }
+      autoRun("mem_close", P.on, false, (done) => {
+        config.memClose = { ...(config.memClose || {}), lastAt: Date.now() }; saveConfig();
+        mcCloseNow(ok).then((res) => { mcLow.since = null; done(res.n > 0, { n: res.n, ramMb: res.ramMb }); }, () => done(false));
+      }, () => { mcBusy = false; });
+    }, () => { mcBusy = false; });
+  });
+}
+const mcSame = (live, g) => live.has(g.rootKey) && (g.keys || []).every((k) => live.has(k)); // 닫기 직전: 번호|시작 시각이 그대로(번호 재사용 막기)
+function mcCloseNow(pick) {
+  const run = (args) => new Promise((ok) => execFile("taskkill.exe", args, { windowsHide: true, timeout: 20_000 }, () => ok()));
+  return liveKeys(pick.flatMap((g) => g.pids || [])).then((live) => {
+    const ok = pick.filter((g) => mcSame(live, g));
+    return Promise.all(ok.map((g) => run(["/T", "/PID", String(g.root)]))).then(() => new Promise((res) => setTimeout(res, 4000))).then(() => {
+      const still = ok.filter((g) => alive(g.root));
+      if (!still.length) return ok;
+      return liveKeys(still.map((g) => g.root)).then((live2) => Promise.all(still.filter((g) => live2.has(g.rootKey)).map((g) => run(["/T", "/F", "/PID", String(g.root)])))).then(() => new Promise((res) => setTimeout(res, 3000))).then(() => ok); // 콘솔 프로그램은 정중한 닫기를 못 받음 — 같은 나무일 때만
+    });
+  }).then((tried) => {
+    const closed = tried.filter((g) => !alive(g.root));
+    for (const g of closed) mcWatch.push({ sig: g.sig, kind: g.kind, at: Date.now() });
+    wasteLog([{ choice: "mc_closed", n: closed.length, tried: tried.length, kinds: closed.map((g) => g.kind) }]);
+    log("memclose closed " + closed.length + "/" + pick.length);
+    return { n: closed.length, ramMb: closed.reduce((a, g) => a + (g.ramMb || 0), 0) };
+  });
 }
 function wasteResult(kind, result) {
   if (!["ai", "room", "ssd"].includes(kind) || !["none", "kept"].includes(result)) return { error: "bad" };

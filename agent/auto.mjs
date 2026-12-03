@@ -7,8 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
 
-export const AUTO_ACTS = ["codex_app", "codex_rc", "codex_checks", "claude_rc", "claude_login", "claude_sched", "claude_tidy", "claude_limit", "claude_power"]; // claude_power: 다시 켜진 뒤 이어서(처음엔 정전 뒤만) 하기(2026-11-27 — 기본 끔) // claude_limit: 한도 풀리면 이어서 하기(2026-11-27 — 기본 끔) // claude_tidy: 끝난 세션 저절로 보관(2026-11-27, 기본 끔)
-export const AUTO_LIMIT = { codex_app: 3, codex_rc: 2, codex_checks: 1, claude_rc: 3, claude_login: 2, claude_sched: 6, claude_tidy: 4, claude_limit: 3, claude_power: 2 }; // claude_sched: 작업마다 하루 1번은 따로 셈
+export const AUTO_ACTS = ["codex_app", "codex_rc", "codex_checks", "claude_rc", "claude_login", "claude_sched", "claude_tidy", "claude_limit", "claude_power", "mem_close"]; // mem_close: 메모리가 모자라면 고른 종류 닫기(기본 끔) // claude_power: 다시 켜진 뒤 이어서(처음엔 정전 뒤만) 하기(2026-11-27 — 기본 끔) // claude_limit: 한도 풀리면 이어서 하기(2026-11-27 — 기본 끔) // claude_tidy: 끝난 세션 저절로 보관(2026-11-27, 기본 끔)
+export const AUTO_LIMIT = { codex_app: 3, codex_rc: 2, codex_checks: 1, claude_rc: 3, claude_login: 2, claude_sched: 6, claude_tidy: 4, claude_limit: 3, claude_power: 2, mem_close: 3 }; // claude_sched: 작업마다 하루 1번은 따로 셈
 export const AUTO_RES = ["ok", "fail", "stop", "limit"];
 export const ACTIVE_MS = 5 * 60e3; // 이 안에 키보드·마우스를 썼으면 「사람이 PC 앞에 있음」 — 앱을 다시 켜지 않고 기다림
 
@@ -52,7 +52,7 @@ export function autoGate(mem, act, now, enabled) {
 export function autoNote(mem, act, res, now, extra = null) {
   const day = dayKey(now);
   const m = mem && mem.day === day ? { day, n: { ...(mem.n || {}) }, fails: { ...(mem.fails || {}) }, stop: { ...(mem.stop || {}) }, told: { ...(mem.told || {}) } } : { day, n: {}, fails: {}, stop: {}, told: {} };
-  const nums = act === "claude_tidy" && extra ? Object.fromEntries(["ses", "ramMb"].filter((k) => Number.isFinite(Number(extra[k]))).map((k) => [k, Math.max(0, Math.round(Number(extra[k])))])) : {}; // 끝난 세션 보관: 보관한 개수·되찾은 MB만
+  const nums = (act === "claude_tidy" || act === "mem_close") && extra ? Object.fromEntries((act === "mem_close" ? ["n", "ramMb"] : ["ses", "ramMb"]).filter((k) => Number.isFinite(Number(extra[k]))).map((k) => [k, Math.max(0, Math.round(Number(extra[k])))])) : {}; // 끝난 세션 보관: 보관한 개수·되찾은 MB만
   const ev = (r) => ({ src: "homebase", t: new Date(now).toISOString(), kind: "auto_done", id: "auto:" + act + "@" + new Date(now).toISOString().slice(0, 16) + ":" + r, detail: { a: act, r, ...(r === "ok" ? nums : {}) } });
   const out = [];
   if (res === "limit") { if (!m.told[act]) { m.told[act] = true; out.push(ev("limit")); } return { mem: m, events: out }; }

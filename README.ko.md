@@ -6,7 +6,7 @@
 
 여기 있는 코드는 **설치할 때 PC에 들어가는 파일 그대로**예요 — 서명된 설치 묶음과 바이트까지 같아요. 내 컴퓨터에서 도는 것을 한 줄도 빠짐없이 읽어 볼 수 있어요.
 
-판: **0.11.20** · 설치 묶음 `20261203T0645`
+판: **0.11.21** · 설치 묶음 `20261203T0752`
 
 ## 하는 일
 
@@ -25,7 +25,7 @@
 
 ## 내 PC에 있는 것과 같은지 확인하기
 
-판마다 커밋 하나와 꼬리표(`v0.11.20`)가 붙어요. 파일마다 SHA-256 값이 서명된 설치 묶음 목록 <https://neverdownpc.com/dl/manifest.json>에 있어요(서명: `manifest.sig`, `agent/release-pub.json` 열쇠의 ECDSA P-256). 그 목록의 사본은 [`release/`](release/)에 있어요.
+판마다 커밋 하나와 꼬리표(`v0.11.21`)가 붙어요. 파일마다 SHA-256 값이 서명된 설치 묶음 목록 <https://neverdownpc.com/dl/manifest.json>에 있어요(서명: `manifest.sig`, `agent/release-pub.json` 열쇠의 ECDSA P-256). 그 목록의 사본은 [`release/`](release/)에 있어요.
 
 이 폴더에서 PowerShell로:
 
