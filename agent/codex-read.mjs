@@ -28,6 +28,8 @@ if (st) {
   }
   st.close();
 }
+// Codex가 적은 기록 경로가 윈도 긴 경로 모양(\\?\C:\...)일 때가 있음 — 같은 이 PC 안 경로로 바꿈(네트워크 경로 \\?\UNC\·\\서버\는 그대로 두어 아래에서 거름)
+for (const t of out.threads) if (typeof t.rollout_path === "string" && /^\\\\\?\\[A-Za-z]:\\/.test(t.rollout_path)) t.rollout_path = t.rollout_path.slice(4);
 const th = open(path.join(home, latest(/^thread_history_(\d+)\.sqlite$/) || "-"));
 if (th && out.threads.length) {
   const c = cols(th, "thread_turns");
@@ -39,12 +41,14 @@ if (th && out.threads.length) {
   th.close();
 }
 // 대화마다 마지막 승인 방식: 대화 기록(jsonl) 끝 256KB에서 마지막 turn_context의 approval_policy·approvals_reviewer·권한 묶음 이름만(2026-11-26)
-const SESS = path.resolve(home, "sessions") + path.sep;
-const inSess = (p) => { const r = path.resolve(String(p || "")); return !/^\\\\|^\/\//.test(String(p || "")) && r.toLowerCase().startsWith(SESS.toLowerCase()); }; // 보안 점검(2026-11-26)
+const SESS = [path.resolve(home, "sessions") + path.sep, path.resolve(home, "archived_sessions") + path.sep]; // 보관한 대화도 같은 Codex 폴더 안
+const inSess = (p) => { const r = path.resolve(String(p || "")); return !/^\\\\|^\/\//.test(String(p || "")) && SESS.some((d) => r.toLowerCase().startsWith(d.toLowerCase())); }; // 보안 점검(2026-11-26)
 const tailText = (f, n) => { try { const st = fs.statSync(f), fd = fs.openSync(f, "r"), len = Math.min(st.size, n), b = Buffer.alloc(len); fs.readSync(fd, b, 0, len, st.size - len); fs.closeSync(fd); return b.toString("utf8"); } catch { return ""; } };
 for (const t of out.threads) {
   if (!t.rollout_path || !inSess(t.rollout_path)) continue;
-  const lines = tailText(String(t.rollout_path), 256 * 1024).split("\n").reverse();
+  // 끝 256KB에 없으면(한 차례가 아주 긴 대화) 8MB까지 늘려 다시 찾음 — 마지막 turn_context 한 줄만
+  let lines = tailText(String(t.rollout_path), 256 * 1024).split("\n").reverse();
+  if (!lines.some((l) => l.includes('"turn_context"'))) lines = tailText(String(t.rollout_path), 8 * 1024 * 1024).split("\n").reverse();
   for (const l of lines) {
     if (!l.includes('"turn_context"')) continue;
     try { const j = JSON.parse(l), p = j.payload || {}; const pol = p.approval_policy; t.perm = { policy: typeof pol === "string" ? pol : pol && typeof pol === "object" ? Object.keys(pol)[0] : null, reviewer: typeof p.approvals_reviewer === "string" ? p.approvals_reviewer : null, profile: String(p.active_permission_profile?.id || p.permission_profile?.type || "").slice(0, 40) }; } catch {}

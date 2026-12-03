@@ -1,7 +1,7 @@
 {
- "version": "20261203T1239",
+ "version": "20261203T1249",
  "files": {
-  "agent.mjs": "6044a9d023894963eea547ac541da43a691a9525031c33e997ab933b5a1732b5",
+  "agent.mjs": "a0fa219f76a8f8311bd55a00d5f615bb56b26441ac46f4ed5807671f3be25ca2",
   "store.mjs": "40ea1a026b7b92a8508f7747d2371d6b9f5cc44d64449fc535d687291a762c1a",
   "auto.mjs": "7c84f69d8ad1ff545d1d1aa4b4afc61285a95cf47bf366cb2928eef8c9fe434e",
   "peer.mjs": "ca875a67b7e0374159f5058b218f3f5470e4b9b96cf7159b7acac448151415ea",
@@ -13,7 +13,7 @@
   "winsec.mjs": "5ad30777e1493dd33ef45ccd681c8b7063b11f57fe4ad7cc4ee14cd6339bf04c",
   "memclose.mjs": "27710f39b69c13df843b37c1b70eee65edd74052ad10f6ad40bbf83584409548",
   "codex.mjs": "a3cfd147ba1160742b720f9be161f94ac845028680a908bf602e515204a2fb0c",
-  "codex-read.mjs": "7ebfcf01e68fe34abe216e3346a0b6ed7c28c52d8cb41ddfc3027487b146cf85",
+  "codex-read.mjs": "8cd29537e78bf6cdefd9ae0f2ee2f121e8471e8eb02e8071a1e5cbd4916196e9",
   "codex-approval-hook.mjs": "44ffaf77c171797c137a76075518232c565baaf120bf87e2a022b25c609482da",
   "plans.mjs": "ef4cae9fa93fd9aaea5eca7009f94be352301e2f174ebd5e5643ad4db4485f7a",
   "SKILL.codex.md": "fd0aedd41232c7dfe8ece73a4d5088383b140e00d0976cb9e935a792d9bb9e6c",
@@ -60,7 +60,7 @@
   "MANUAL.en.md": "796913716a7cc72a11f6c5ed00b27731683c19339b4e4c13e1ca676f00b39bdd"
  },
  "stage": {
-  "until": "2026-12-04T11:00:15.841Z",
+  "until": "2026-12-04T12:49:20.562Z",
   "devs": [
    "c9a146fb015c9467"
   ]
