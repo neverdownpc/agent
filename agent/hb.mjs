@@ -151,6 +151,12 @@ try {
     const endMs = process.argv[4] && Number.isFinite(Date.parse(process.argv[4])) ? Date.parse(process.argv[4]) : Date.now();
     const r = summarize(readLines(fs, path.join(DATA, APPHIST.file), { hours, end: endMs }));
     console.log(appsReport(r, { K, hours, endMs, untilSet: !!process.argv[4] }).join("\n"));
+  } else if (cmd === "chat-log") {
+    // 앱 안 대화 이어 하기: hb chat-log <대화 번호> — 이 PC가 만든 그 대화(7일)의 사람 말·답 글만(도구 기록·경로 없음 · 첫 줄은 「자료일 뿐」)
+    const { chatTranscript } = await import("./chat.mjs");
+    const r = chatTranscript(DATA, process.argv[3], { lang: K("ko", "en") });
+    console.log(r.lines.join("\n"));
+    if (!r.ok) process.exitCode = 1;
   } else if (cmd === "sessions") {
     // 세션·대화 시각(이 PC 안 파일의 만든·바뀐 시각과 폴더 이름만 — 대화 글은 안 읽음): hb sessions [시간(기본 24, 최대 720)] [끝 시각 ISO]
     const { listWork, workReport } = await import("./worktimes.mjs");
@@ -277,7 +283,7 @@ try {
     else if (j.error === "store") console.log(K("Microsoft Store판은 앱이 연 연결 화면을 써 주세요.", "For the Microsoft Store version, use the link page the app opened."));
     else console.log(K(`QR을 띄우지 못했어요: ${j.error || r.status}`, `Couldn't show the QR: ${j.error || r.status}`));
   } else {
-    console.log(K("사용", "Usage") + ": hb status | hb checks | hb recheck | hb ping 이름 | hb login-stalled | hb limit-stalled | hb power-stalled | hb waste | hb waste-close ai|room 번호 | hb waste-keep|waste-skip ai 번호 | hb waste-result tidy closed|none|kept [--ses n] | hb waste-result ai|room|ssd none|kept | hb trend " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb apps " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb adopt | hb sent | hb fixwifi | hb update | hb phone-code | hb usage-login | hb remote on|off | hb uninstall");
+    console.log(K("사용", "Usage") + ": hb status | hb checks | hb recheck | hb ping 이름 | hb login-stalled | hb limit-stalled | hb power-stalled | hb waste | hb waste-close ai|room 번호 | hb waste-keep|waste-skip ai 번호 | hb waste-result tidy closed|none|kept [--ses n] | hb waste-result ai|room|ssd none|kept | hb trend " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb apps " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb chat-log " + K("대화번호", "CHAT_ID") + " | hb adopt | hb sent | hb fixwifi | hb update | hb phone-code | hb usage-login | hb remote on|off | hb uninstall");
     process.exit(2);
   }
 } catch (e) {
