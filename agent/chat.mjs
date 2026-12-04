@@ -90,6 +90,17 @@ export function systemNote({ lang = "ko", range = null, pick = null, topic = "al
   ].filter(Boolean).join("\n");
 }
 
+// 차례마다 질문 앞에 붙이는 한 줄 — 긴 대화를 이어 가면 모델이 시스템 안내보다 앞 차례(다른 기간·옛 답 모양)를 따라 해서
+// 지금 고른 기간·주제와 답 모양을 사람 말 바로 앞에 다시 적음 · hb chat-log는 이 줄을 빼고 보여 줌
+export const TURN_TAG = "[NeverDownPC turn note]";
+export function turnNote({ lang = "ko", range = null, topic = "all", now = Date.now() } = {}) {
+  const hours = Math.max(1, Math.min(2160, Number(range?.hours) || 24));
+  const end = range?.end && Number.isFinite(Date.parse(range.end)) ? new Date(Date.parse(range.end)) : new Date(now);
+  const L = CHAT_MARKS[lang] || CHAT_MARKS.ko;
+  return `${TURN_TAG} The member now has ${hours} h ending ${end.toString().replace(/ \(.*\)$/, "")} selected${TOPIC_NAME[topic] ? `, topic ${TOPIC_NAME[topic]}` : ""}. For this question use hours=${hours} and end=${end.toISOString()} with the range tools (base_trend, base_events, base_apps, base_sessions) unless the question itself names another period — even if earlier turns in this chat used other ranges. Answer in the format from the system prompt (conclusion line, "${L.why}", list lines, last line "${L.next}"), even if earlier answers here look different.`;
+}
+export function stripTurnNote(t) { return String(t).startsWith(TURN_TAG) ? String(t).slice(String(t).indexOf("\n") < 0 ? String(t).length : String(t).indexOf("\n")).replace(/^\n+/, "") : String(t); }
+
 // 읽는 도중: 새 줄에서 쓴 도구 이름만 뽑음(진행 표시용 — 정해 둔 이름만)
 export function toolsIn(line) {
   let j; try { j = JSON.parse(line); } catch { return []; }
@@ -175,7 +186,7 @@ export function chatTranscript(dataDir, conv, { home = os.homedir(), env = proce
     const c = j.message?.content;
     if (j.type === "user" && !j.isMeta) {
       const t = typeof c === "string" ? c : Array.isArray(c) && c.every((x) => x?.type === "text") ? c.map((x) => x.text).join("") : ""; // 도구 결과(tool_result)는 뺌
-      if (t.trim()) out.push({ r: "q", t: t.trim(), at: j.timestamp || null });
+      if (stripTurnNote(t).trim()) out.push({ r: "q", t: stripTurnNote(t).trim(), at: j.timestamp || null });
     } else if (j.type === "assistant" && Array.isArray(c)) {
       const t = c.filter((x) => x?.type === "text").map((x) => x.text).join("").trim();
       if (!t) continue;
@@ -243,5 +254,5 @@ export function runChat({ exe, dataDir, nodeExe, mcpScript, q, convs, env = proc
     if (q.conv && r.sessionId) convs.put(q.conv, r.sessionId);
     finish({ answer: r.answer, read: r.read, ms: Date.now() - t0, web: r.web, src: r.src, cut: r.cut });
   });
-  try { ch.stdin.end(q.t); } catch {}
+  try { ch.stdin.end(turnNote(q) + "\n\n" + q.t); } catch {}
 }
