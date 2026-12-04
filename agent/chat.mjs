@@ -110,7 +110,7 @@ export function toolsIn(line) {
 }
 // stream-json 줄 → 답 글 · 읽은 도구 · 세션 번호 · 한도
 export function parseStream(text) {
-  const r = { answer: "", read: [], sessionId: null, subtype: null, isError: false, limitAt: null, limited: false, turns: 0, web: 0, src: [], wsrc: [], cut: false };
+  const r = { answer: "", read: [], sessionId: null, subtype: null, isError: false, limitAt: null, limited: false, login: false, turns: 0, web: 0, src: [], wsrc: [], cut: false };
   for (const line of String(text).split(/\r?\n/)) {
     if (!line.trim()) continue;
     let j; try { j = JSON.parse(line); } catch { continue; }
@@ -118,6 +118,7 @@ export function parseStream(text) {
     if (j.type === "assistant") {
       const c = j.message?.content;
       for (const x of Array.isArray(c) ? c : []) if (x?.type === "tool_use" && typeof x.name === "string") { const n = x.name === CHAT_WEB ? WEB_RD : x.name.replace(`mcp__${MCP_NAME}__`, ""); if (n === WEB_RD) r.web++; if (!r.read.includes(n)) r.read.push(n); }
+      if (j.error === "authentication_failed" || (j.isApiErrorMessage === true && Number(j.apiErrorStatus) === 401)) r.login = true; // PC의 Claude 로그인이 풀림(세션 감시와 같은 표시)
       const q = j.quotaLimits || j.apiErrorParams?.rate_limit_info || null;
       if (j.apiError === "usage_limit_reached" || (j.error === "rate_limit" && q?.status === "rejected")) { r.limited = true; if (Number(q?.resetsAt) > 0) r.limitAt = new Date(Number(q.resetsAt) * 1000).toISOString(); }
       const txt = Array.isArray(c) ? c.map((x) => (x?.type === "text" ? x.text : "")).join("") : typeof c === "string" ? c : "";
@@ -134,6 +135,7 @@ export function parseStream(text) {
       r.subtype = j.subtype || null; r.isError = j.is_error === true; r.turns = Number(j.num_turns) || 0; r.cut = j.subtype === "error_max_turns";
       if (typeof j.result === "string") r.answer = j.result;
       if (r.isError && /usage limit|limit reached|rate.?limit/i.test(String(j.result || ""))) r.limited = true;
+      if (r.isError && /authentication_failed|invalid api key|please run \/login|token has expired|not logged in/i.test(String(j.result || ""))) r.login = true;
     }
   }
   const w = webSources(r.answer); r.answer = w.text; r.src = r.web ? (w.src.length ? w.src : r.wsrc.slice(0, 3)) : []; delete r.wsrc;
@@ -293,6 +295,7 @@ export function runChat({ exe, dataDir, nodeExe, mcpScript, q, convs, env = proc
   ch.on("close", () => {
     const r = parseStream(out);
     if (r.limited) return finish({ err: "limit", resetAt: r.limitAt });
+    if (r.login) return finish({ err: "login" });
     if (!r.answer || (r.isError && r.subtype !== "error_max_turns")) return finish({ err: "fail" });
     if (q.conv) { convLog(dir).add(q.conv, q.t, r.answer); if (r.sessionId) convs.put(q.conv, r.sessionId); }
     finish({ answer: r.answer, read: r.read, ms: Date.now() - t0, web: r.web, src: r.src, cut: r.cut });
