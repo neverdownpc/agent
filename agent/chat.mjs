@@ -81,7 +81,7 @@ export function systemNote({ lang = "ko", range = null, pick = null, topic = "al
     `- Then a blank line, a line with only "${L.why}", and up to 3 lines starting with "- " (evidence with numbers and times written M/D HH:MM).`,
     `- If something can be done: a blank line, a line with only "${L.todo}", then lines "1. ", "2. " … each starting with [${L.free}], [${L.cheap}] or [${L.costly}] — free first, then cheap, then costly.`,
     "- Wrap the 1–3 most important numbers or times in **double asterisks**.",
-        `- Last line, never skip it: "${L.next}" followed by 2–3 short follow-up questions the member would likely ask next about THIS answer, separated by " | ". Keep each one about 15 characters (never over 18), worded as the member would ask it, and specific to this answer (like "Which RAM to buy?" or "What ran at 05:41?", written in the reply language) — not generic ones like "compare with last week".`,
+        `- Last line, never skip it: "${L.next}" followed by exactly 2 follow-up questions the member would most want to ask next about THIS answer, separated by " | ". Each must fit one phone line (about 20 characters, never over 26), be worded as the member would ask it, and point at something concrete in this answer — a number, time, program, part or step (like "Why did RAM peak at 05:41?" or "Which 16GB×2 kit fits?", written in the reply language). Never generic ones like "compare with last week" or "how is it now".`,
     "- No tables, no # headings, no code blocks, no links. A simple question may get just the conclusion and 1–2 lines (keep the last line).",
     "Don't quote chat or session text; program names, folder names, numbers and times are fine.",
   ].filter(Boolean).join("\n");
