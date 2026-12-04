@@ -2,6 +2,24 @@
 
 **English** · [한국어](README.ko.md)
 
+You leave Claude Code or Codex working on your Windows PC. Overnight a Windows update, a closed app, a usage limit or a dropped Remote Control session stops it — and you find out in the morning, or on your phone with no way back in until you're home.
+
+NeverDownPC fixes what it can on its own and lets you rescue the rest with one tap on your phone. No remote shell: your phone can only send a short, fixed list of actions. **This repository is the part that runs on your PC.**
+
+[![NeverDownPC — 30-second demo](https://i.ytimg.com/vi/loSw9G6qHnU/maxresdefault.jpg)](https://youtu.be/loSw9G6qHnU)
+
+*30-second demo on YouTube. The app screens are the real phone app showing test data.*
+
+## Try it
+
+1. Sign up at [neverdownpc.com](https://neverdownpc.com) — free during beta, no card.
+2. The app gives you one line to paste into PowerShell on the PC, or a message to hand to Claude or ChatGPT on the PC (it tells you what it will install first). No administrator rights.
+3. From your phone, choose which auto-rescue actions the PC may take on its own. Restarting the Claude app when it closes (or the ChatGPT app, on a PC that only uses ChatGPT) is on by default; the other actions stay off until you say yes, and each has a daily limit.
+
+Windows 10/11 · Claude desktop app (Code tab) and/or ChatGPT desktop app (Codex) · built by one developer · not affiliated with Anthropic or OpenAI.
+
+## What's in this repository
+
 This is the Windows program that [NeverDownPC](https://neverdownpc.com) installs on your PC. It watches the PC and the AI apps running on it (Claude desktop app, Codex), brings them back when they stop, and sends a small status report to the NeverDownPC server so your phone can show it.
 
 The code here is **exactly the files the installer puts on your PC** — the same bytes as the signed install bundle. You can read every line of what runs on your computer.

@@ -2,6 +2,24 @@
 
 [English](README.md) · **한국어**
 
+윈도 PC에 Claude Code나 Codex를 돌려 두고 잤는데, 밤사이 윈도 업데이트·꺼진 앱·사용 한도·끊긴 Remote Control 때문에 멈춰 있어요. 아침에야 알게 되거나, 밖에서 폰으로 봐도 집에 갈 때까지 손을 못 써요.
+
+NeverDownPC는 고칠 수 있는 건 스스로 고치고, 나머지는 폰에서 한 번 눌러 살리게 해요. 원격 명령 창은 없어요 — 폰은 정해 둔 몇 가지 조치만 보낼 수 있어요. **이 저장소는 그중 내 PC에서 도는 부분이에요.**
+
+[![NeverDownPC — 30초 데모](https://i.ytimg.com/vi/loSw9G6qHnU/maxresdefault.jpg)](https://youtu.be/loSw9G6qHnU)
+
+*YouTube 30초 데모(영어). 앱 화면은 실제 폰 앱에 시험 데이터를 넣은 거예요.*
+
+## 써 보기
+
+1. [neverdownpc.com/ko](https://neverdownpc.com/ko/)에서 가입해요 — 베타 동안 무료, 카드 등록 없음.
+2. 앱이 PC의 PowerShell에 붙여 넣을 한 줄을 주거나, PC의 Claude·ChatGPT에 건넬 설치 부탁 글을 줘요(무엇을 설치할지 먼저 알려 줘요). 관리자 권한은 필요 없어요.
+3. 폰에서 PC가 스스로 해도 되는 「저절로 살리기」 조치를 골라요. Claude 앱이 꺼지면 다시 켜기(ChatGPT만 쓰는 PC는 ChatGPT 앱)는 처음부터 켜져 있고, 나머지는 「예」라고 하기 전까지 꺼져 있어요. 모두 하루 한도가 있어요.
+
+윈도 10·11 · Claude 데스크톱 앱(Code 탭)이나 ChatGPT 데스크톱 앱(Codex) · 1인 개발 · Anthropic·OpenAI와 관계없는 독립 서비스예요.
+
+## 이 저장소에 있는 것
+
 [NeverDownPC](https://neverdownpc.com/ko/)가 내 PC에 설치하는 윈도 프로그램이에요. PC와 그 안의 AI 앱(Claude 데스크톱 앱 · Codex)을 지켜보다가 멈추면 다시 살리고, 폰에서 볼 수 있게 짧은 상태를 NeverDownPC 서버로 보내요.
 
 여기 있는 코드는 **설치할 때 PC에 들어가는 파일 그대로**예요 — 서명된 설치 묶음과 바이트까지 같아요. 내 컴퓨터에서 도는 것을 한 줄도 빠짐없이 읽어 볼 수 있어요.
