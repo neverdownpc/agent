@@ -16,12 +16,13 @@ description: NeverDownPC(PC 상태·복구 앱) 도우미 — Codex용. 사용�
 - 상태: `& "$env:USERPROFILE\.homebase\hb.cmd" status`
 - 점검 결과: `& "$env:USERPROFILE\.homebase\hb.cmd" checks` · 다시 점검: `... recheck`
 - 시각별 사용량: `& "$env:USERPROFILE\.homebase\hb.cmd" trend 24`
+- 프로그램별 사용 기록(그때 무엇이 떠 있었나 · PC 안 5분 기록, 30일): `& "$env:USERPROFILE\.homebase\hb.cmd" apps 24` (시간(최대 720) · 끝 시각 — 파일을 직접 읽어 샌드박스 안에서도 됨)
 - 서버로 무엇이 갔는지: `& "$env:USERPROFILE\.homebase\hb.cmd" sent` (마지막 소식 본문 그대로 · 보안 값은 「(가림)」 · 새로 보내는 것 없음 · PC 안 연결이 필요해 샌드박스 밖에서)
 - 쓸모없이 잡아먹는 프로그램: `... waste` · 닫기 `... waste-close ai|room 번호…` · 결과만 남기기 `... waste-result ai|room|ssd none|kept`
 
 ### Codex 샌드박스
 Codex 샌드박스는 PC 안 연결(127.0.0.1)도 막아서 `hb`가 에이전트에게 바로 묻지 못한다.
-- **그대로 되는 것**: `status`·`checks` — 에이전트가 1분마다 남기는 기록 파일로 읽는다(「기록 파일로 읽었어요」 줄이 붙음).
+- **그대로 되는 것**: `status`·`checks` — 에이전트가 1분마다 남기는 기록 파일로 읽는다(「기록 파일로 읽었어요」 줄이 붙음). `apps` — 프로그램별 사용 기록 파일을 직접 읽는다.
 - **샌드박스 밖에서 돌릴 것**: `recheck` · `trend` · `waste` · `waste-close` · `waste-result` · `login-stalled` · `ping` · `fixwifi` · `phone-code` · `adopt` · `usage-login` · `remote`. 처음부터 샌드박스 밖 실행을 요청한다(명령 도구의 `sandbox_permissions: "require_escalated"` + 이유 한 줄 「NeverDownPC 에이전트(이 PC 안 127.0.0.1)에 묻기」). 결과에 「PC 안 연결(127.0.0.1)이 막혀 있어요」가 나와도 같은 방법으로 다시.
 - 허락 창이 뜨면 사용자가 고른다. Codex 승인 방식에 따라 허락 창이 아예 안 뜨고 바로 막히기도 한다(실제로 있었음). 막히거나 거절되면 억지로 돌리지 말고 **폰 NeverDownPC 앱으로 넘긴다**:
   - **다시 점검**(`recheck`): 「폰 NeverDownPC 앱 › 점검표에서 『다시 점검』을 눌러 주세요. 끝나면 『눌렀어』라고 해 주세요」(영어 화면 「Re-check」, 일본어 「再チェック」) → 사용자가 답하면 `checks`를 다시 읽는다(점검 시각이 바뀌었는지 확인 · 1분쯤 걸림 — 그대로면 잠시 뒤 한 번 더).
@@ -82,6 +83,7 @@ Codex 샌드박스는 PC 안 연결(127.0.0.1)도 막아서 `hb`가 에이전트
 
 ## [시각 목록]이 있는 질문 (주간 보고·원인 찾기·성능 조언)
 - 시각마다 그때 이 PC에서 돌던 ChatGPT 대화·예약 작업을 맞춰 본다 — `%USERPROFILE%\.codex\sessions`의 대화 기록 파일 **이름·수정 시각**과 ChatGPT 앱 › 예약(Scheduled)의 실행 시각. **대화 내용은 꼭 필요할 때만** 열고, 답에는 폴더 이름·시각만 적는다(글은 옮기지 않음). 이 맞춰 보기는 PC 안에서만 — NeverDownPC 서버로 보내지 않는다.
+- **기간 보고 이야기**(「이 기간 보고 이야기하자」·「왜 느렸어?」·「RAM이 왜 찼어?」): 같은 기간을 `trend <시간> <끝 시각>`(PC 전체 숫자 — 샌드박스 밖) · `apps <시간> <끝 시각>`(묶음별·프로그램별, 높았던 구간에 같이 떠 있던 것, 켜짐 vs 일함) · 위 대화·예약 작업 시각 · 사건(`status`)으로 함께 읽고, **되풀이되는 겹침**부터 말한다(예: 「RAM이 찬 세 번 모두 Claude Code 세션 3개 + ChatGPT + 크롬이 같이 떠 있었어요」). 답: 결론 한 줄 → 겹침 표(시각 · 무엇이 같이 · 그때 하던 작업) → 할 것(무료 → 싼 것 → 비싼 것). 프로그램 이름·숫자·시각만. `apps` 기록은 0.11.24부터 쌓여서 그 전 기간은 비어 있다.
 
 ## 지우기·원격 조치 끄기
 - **「NeverDownPC 지워 줘」**: 폰 앱 › 설정 › 계정·요금 › PC와 계정 › 「이 PC 연결 끊기·지우기」가 가장 깔끔(서버 기록도 같이). PC에서만 지우려면 `& "$env:USERPROFILE\.homebase\hb.cmd" uninstall`(샌드박스 밖) — 먼저 「정말 지울까요?」 한 번 묻는다.

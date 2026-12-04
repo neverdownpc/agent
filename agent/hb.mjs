@@ -143,6 +143,39 @@ try {
     const busy = S.filter((b) => b.cpuAvg != null).sort((a, b) => b.cpuAvg - a.cpuAvg).slice(0, 3);
     if (busy.length) console.log(K("가장 바빴던 때", "Busiest") + ": " + busy.map((b) => `${at(b.t)} CPU ${b.cpuAvg}%`).join(" · "));
     console.log(K("빈 시간은 꺼짐·대기·에이전트 멈춤이에요. 사건은 hb status·폰 앱 기록에서.", "Gaps mean off, asleep or agent stopped."));
+  } else if (cmd === "apps") {
+    // 프로그램별 사용 기록(이 PC 안 파일 — 5분마다, 30일): 묶음별 평균·최대 · 높았던 구간에 같이 떠 있던 것 · 켜짐 vs 일함 · 프로그램별 상위
+    // 사용: hb apps [시간(기본 24, 최대 720)] [끝 시각 ISO(기본 지금)] — 파일을 직접 읽어서 PC 안 연결이 막힌 곳(Codex 샌드박스)에서도 됨
+    const { readLines, summarize, APPHIST } = await import("./apphist.mjs");
+    const hours = Math.max(1, Math.min(720, Number(process.argv[3]) || 24));
+    const endMs = process.argv[4] && Number.isFinite(Date.parse(process.argv[4])) ? Date.parse(process.argv[4]) : Date.now();
+    const r = summarize(readLines(fs, path.join(DATA, APPHIST.file), { hours, end: endMs }));
+    const p2 = (n) => String(n).padStart(2, "0"), at = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}`; }, hm = (t) => { const d = new Date(t); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+    const gb = (mb) => (mb >= 1024 ? Math.round(mb / 102.4) / 10 + "GB" : Math.round(mb) + "MB"), hh = (m) => (m >= 60 ? Math.round(m / 6) / 10 + K("시간", "h") : m + K("분", "min"));
+    const GL = { code: K("Claude Code 세션", "Claude Code sessions"), claude: K("Claude 앱", "Claude app"), codex: K("ChatGPT·Codex", "ChatGPT/Codex"), browser: K("브라우저", "Browsers"), llm: K("로컬 AI", "Local AI"), dev: K("개발 도구", "Dev tools"), win: K("윈도", "Windows"), other: K("그 밖", "Other") };
+    const gn = (g) => GL[g] || g;
+    const mixTxt = (m) => m.groups.filter((x) => x.ramMb >= 100 || x.cpu >= 5).slice(0, 5).map((x) => `${gn(x.g)} ${x.n}${K("개", "×")} ${gb(x.ramMb)} CPU ${x.cpu}%`).join(" · ") + (m.progs.length ? " | " + m.progs.slice(0, 4).map((x) => `${x.name} ${gb(x.ramMb)}`).join(" · ") : "");
+    const until = process.argv[4] ? K(` (${at(endMs)}까지)`, ` (until ${at(endMs)})`) : "";
+    console.log(K(`기간: ${hours}시간${until} · 기록 ${r.rows}줄(5분마다) · 기록 있는 시간 ${hh(r.coveredMin)} · 이 PC 시간`, `Range: ${hours} h${until} · ${r.rows} rows (every 5 min) · ${hh(r.coveredMin)} recorded · this PC's time`));
+    if (!r.rows) { console.log(K("기록이 아직 없어요 — 에이전트가 켜져 있으면 5분마다 한 줄씩 쌓여요.", "No records yet — the agent adds a row every 5 minutes while it runs.")); process.exit(0); }
+    const ofTot = r.totalMb ? K(` (전체 ${gb(r.totalMb)})`, ` (of ${gb(r.totalMb)})`) : "";
+    console.log(K(`PC 전체: CPU 평균 ${r.cpuAvg ?? "?"}% · RAM 평균 ${r.ramPctAvg ?? "?"}%${ofTot}`, `Whole PC: CPU avg ${r.cpuAvg ?? "?"}% · RAM avg ${r.ramPctAvg ?? "?"}%${ofTot}`));
+    console.log(K("묶음별 (CPU 평균/최고 · RAM 평균/최고 · 평균 개수 · 켜져 있던 시간 / CPU를 쓴 시간)", "By group (CPU avg/peak · RAM avg/peak · avg count · time running / time using CPU)"));
+    for (const [g, x] of Object.entries(r.groups)) console.log(`- ${gn(g)}: CPU ${x.cpuAvg ?? "?"}%/${x.cpuMax ?? "?"}%${x.cpuAt ? " (" + at(x.cpuAt) + ")" : ""} · RAM ${gb(x.ramAvg)}/${gb(x.ramMax)}${x.ramAt ? " (" + at(x.ramAt) + ")" : ""} · ${x.nAvg}${K("개", "×")} · ${hh(x.onMin)} / ${hh(x.busyMin)}`);
+    const wTxt = (w) => `- ${at(w.from)}~${hm(w.to)} (${hh(w.mins)}) ${K("최고", "peak")} ${w.peak}% (${hm(w.peakAt)}) — ${mixTxt(w)}`;
+    console.log(K("RAM 80% 넘은 구간 — 같이 떠 있던 것(구간 평균)", "RAM over 80% — what was running (window average)") + (r.highRam.length ? "" : K(": 없음 — 가장 높았던 때", ": none — highest moments")));
+    for (const w of r.highRam) console.log(wTxt(w));
+    for (const p of r.ramPeaks) console.log(`- ${at(p.at)} RAM ${p.value}% — ${mixTxt(p)}`);
+    console.log(K("CPU 60% 넘은 구간 — 같이 떠 있던 것(구간 평균)", "CPU over 60% — what was running (window average)") + (r.highCpu.length ? "" : K(": 없음 — 가장 바빴던 때", ": none — busiest moments")));
+    for (const w of r.highCpu) console.log(wTxt(w));
+    for (const p of r.cpuPeaks) console.log(`- ${at(p.at)} CPU ${p.value}% — ${mixTxt(p)}`);
+    if (r.ramVs.length) {
+      console.log(K("RAM 높을 때 vs 평소 (묶음별 평균 RAM · 개수)", "RAM high vs normal (avg RAM · count by group)"));
+      for (const x of r.ramVs) console.log(`- ${gn(x.g)}: ${gb(x.highMb)} ${x.highN}${K("개", "×")} vs ${gb(x.normalMb)} ${x.normalN}${K("개", "×")}`);
+    }
+    console.log(K("프로그램별 상위 (실행 파일 · 묶음 · RAM 평균/최고 · CPU 평균/최고 · 상위에 든 시간 / CPU를 쓴 시간)", "Top programs (executable · group · RAM avg/peak · CPU avg/peak · time in the top list / time using CPU)"));
+    for (const x of r.progs) console.log(`- ${x.name} (${gn(x.g)}): RAM ${gb(x.ramAvg)}/${gb(x.ramMax)}${x.ramAt ? " (" + at(x.ramAt) + ")" : ""} · CPU ${x.cpuAvg ?? "?"}%/${x.cpuMax ?? "?"}%${x.cpuAt ? " (" + at(x.cpuAt) + ")" : ""} · ${hh(x.seenMin)} / ${hh(x.busyMin)}`);
+    console.log(K("CPU %는 PC 전체 대비(5분 평균). 이 기록은 이 PC 안에만 있어요(서버로 안 보냄). 세션·ChatGPT 대화 시각, hb trend, 사건 기록과 맞춰 보세요.", "CPU % is of the whole PC (5-min average). This record stays on this PC (never sent to the server). Match it with session and ChatGPT chat times, hb trend and events."));
   } else if (cmd === "usage-login") {
     // Claude 사용량 보기용 로그인 — Claude Code가 브라우저에 로그인 창을 열고, 회원이 「승인」을 누르면 끝. 로그인 열쇠는 Claude Code가 보관(여기선 안 읽음)
     const { spawn } = await import("node:child_process");
@@ -263,7 +296,7 @@ try {
     else if (j.error === "store") console.log(K("Microsoft Store판은 앱이 연 연결 화면을 써 주세요.", "For the Microsoft Store version, use the link page the app opened."));
     else console.log(K(`QR을 띄우지 못했어요: ${j.error || r.status}`, `Couldn't show the QR: ${j.error || r.status}`));
   } else {
-    console.log(K("사용", "Usage") + ": hb status | hb checks | hb recheck | hb ping 이름 | hb login-stalled | hb limit-stalled | hb power-stalled | hb waste | hb waste-close ai|room 번호 | hb waste-keep|waste-skip ai 번호 | hb waste-result tidy closed|none|kept [--ses n] | hb waste-result ai|room|ssd none|kept | hb trend " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb adopt | hb sent | hb fixwifi | hb update | hb phone-code | hb usage-login | hb remote on|off | hb uninstall");
+    console.log(K("사용", "Usage") + ": hb status | hb checks | hb recheck | hb ping 이름 | hb login-stalled | hb limit-stalled | hb power-stalled | hb waste | hb waste-close ai|room 번호 | hb waste-keep|waste-skip ai 번호 | hb waste-result tidy closed|none|kept [--ses n] | hb waste-result ai|room|ssd none|kept | hb trend " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb apps " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb adopt | hb sent | hb fixwifi | hb update | hb phone-code | hb usage-login | hb remote on|off | hb uninstall");
     process.exit(2);
   }
 } catch (e) {
