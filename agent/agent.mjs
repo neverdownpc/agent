@@ -32,6 +32,7 @@ import { codexInstalled, readCodexRaw, codexSessions, codexSched, codexEvents, c
 import { createPhoneKeys, SIGNED_ACTIONS, SAFE_WHEN_REMOTE_OFF } from "./phonekeys.mjs";
 import { createChain } from "./chain.mjs";
 import { createDataKey, isTag } from "./datakey.mjs";
+import { createHealDays, evStableId } from "./healdays.mjs"; // 「살린 것」 날짜별 숫자 · 사건 고정 번호
 import { sealBody } from "./seal.mjs";
 import { winsecStep, loadWinsec, saveWinsec, WS_STOP_MSG } from "./winsec.mjs"; // 윈도 보안 확인과 멈춤(2026-11-26)
 import { markPowerStops, powerBoot } from "./powerstop.mjs"; // PC·앱이 다시 켜진 뒤 멈춘 세션(처음엔 정전만 — 2026-11-27 넓힘)
@@ -61,7 +62,7 @@ const LOG_PATH = path.join(DATA, "agent.log");
 // 밖에 적는 명령은 별칭으로, 웹 설치판이 있던 PC면 옛 작업·옛 프로그램만 치움(연결·기록 그대로) — 옛 판이 47800을 비우게 listen 전에
 const STORE = detectStore(HERE);
 if (STORE.store) { try { migrateFromWeb(DATA, { log }); } catch (e) { log("store: move from the web install failed", String(e).slice(0, 160)); } }
-const VERSION = "0.11.40"; // 0.11.40: 앱 안 대화 — PC의 Claude 로그인이 풀리면 오류 종류 login으로 알림 · 0.11.39: 앱 안 대화 — 질문마다 Claude를 새로 띄우고 같은 대화의 최근 몇 차례 글만 넘김(이 PC 안 chat/log에 7일) · 0.11.38: 앱 안 대화 — 긴 대화에서도 지금 고른 기간·답 모양을 차례마다 다시 알림 · 사건 기록 도구에 끝 시각·실제 종류 이름·잦은 기록 빼기·없는 종류면 있는 종류 안내 · 상태에 NeverDownPC 판 · 0.11.37: 앱 안 대화 — 폰이 이 PC를 보는 동안 2초마다 가벼운 확인으로 보낸 말을 바로 가져감 · 0.11.36: 앱 안 대화 — 목록 줄을 「주제: …」로 시작하고 줄마다 핵심 하나를 굵게 · 0.11.35: 앱 안 대화를 도우미 세션에서 이어 하기 — hb chat-log(이 PC가 만든 대화의 사람 말·답 글만 · 7일) · 조치 부탁은 「도우미에게 넘길 일」 표시 · 도구 한도로 덜 끝난 답 표시 · 0.11.34: 앱 안 대화 — 다음 질문을 그 답에 맞춘 2개(한 줄에 맞게)로 · 0.11.33: 앱 안 대화 — 다음 질문을 15자 안팎 짧은 물음 2~3개로 · 0.11.32: 앱 안 대화 — 웹 검색만 열기(페이지 열기 없음 · 검색어에 기록 속 이름 안 넣게 · 답 하나에 2번 · 몇 번 했는지와 사이트 이름을 답과 함께) · 0.11.31: 앱 안 대화 — 다음 질문을 그 답에 맞춘 3개로(빼먹지 않게) · 0.11.30: 앱 안 대화로 점검표 안내 — 설명서 도구가 항목별 하는 법 표도 읽음(항목 이름을 먼저 찾음) · 0.11.28: 앱 안 대화 — NeverDownPC 자신의 기록(업데이트·패스키·설정 바꿈)은 수상하다고 하지 않게 · 0.11.27: 앱 안 대화 — 읽는 기록 진행 알림(도구 이름만) · 설명서 찾기 도구(base_manual) · 답 모양 틀(결론·근거·할 수 있는 것·다음 질문) · 주제 필터 · 0.11.26:앱 안에서 PC와 이야기하기(기본 끔 — 읽기만 하는 Claude Code · 잠근 말·답) · hb sessions(세션·대화 시각) · 0.11.25: hb apps — 겹침 줄에서 같은 이름 프로그램(Claude 앱·Claude Code의 claude.exe)에 묶음 이름 · 0.11.24: 프로그램별 사용 기록(apphist.jsonl — 이 PC 안에만 30일 · 5분마다 묶음별 합계·많이 쓴 프로그램 · hb apps · 서버로 안 보냄) · 0.11.23: ChatGPT 대화 승인 방식이 일부만 보이던 것 — 긴 경로 모양(\?\C:)으로 적힌 기록 · 보관한 대화 · 아주 긴 차례도 읽음 · 0.11.22: 도우미 세션(지금 것·바뀌기 전 옛 것 — 첫 말이 도우미 표시)은 Remote Control 끊김(앱 다시 켜짐·메모리로 재움)으로 안 셈 · 0.11.21: 메모리가 모자라면 고른 종류 닫기(mem_close — 기본 끔 · 폰 서명 · 서버 스위치 shadow·live·off · 잘못 닫으면 그 종류 멈춤) · ChatGPT 대화가 남긴 프로그램 찾기(어느 AI 꼬리표 · 대화 작업 폴더) · 정리 목록 종류별 숫자 · 0.11.20: 주석·설명서 정리 · 파일 머리말 Apache-2.0(PC 프로그램 공개 — 코드 동작은 0.11.19와 같음) · 0.11.19: PC 다시 시작도 PC가 고정한 패스키로 직접 확인(직접 보낼 때·AI 요청 승인 때 · 모르는 패스키면 바로 한 번 다시 맞춤) · 0.11.18: 한도 뒤 세션 살리기(3일 넘은 한도 세션 · 한도 중 도우미 조치 기다림 · 풀리면 셈 비움 · 다시 켜짐 24시간 · 풀리기 ±30분 잠들지 않게 · attached면 끊김 아님) · Codex 승인 훅은 도구 종류만 · 사건에 대화 번호 없음 · 0.11.17: 기록이 조용한 미완료 차례를 멈춤 경고 대신 진행 중 안내로 표시 · 0.11.16: Codex PermissionRequest 즉시 감지·승인 알림·승인 대기 세션 표시 // 0.11.15: ChatGPT만 쓰는 PC 짝 맞추기 1단계 — 예약 작업 전에 깨우기가 ChatGPT 예약 작업도 · Claude 없는 PC엔 사용량 보기(Claude 설정 파일)를 켜지 않음 · 점검표 rc_server도 「해당 없음」 · 0.11.14: Claude 앱이 없는 PC는 claudeApp을 안 보내고 다시 켜지 않음 · 0.11.13: 「QR 한 번」 설치·연결 — 토큰 없이 설치한 PC는 화면에 연결 QR(127.0.0.1/adopt) · hb adopt · 0.11.12: 질문 단추(wrap_up ask)로 끝난 차례도 「대답 기다림」(앱이 completed로 적어도) · 0.11.11: Microsoft Store판 준비(스토어판이면 자체 업데이트 끔 · 별칭 · 웹 설치판에서 옮기기 · 지킴이 작업 · 첫 연결 — 웹 설치판엔 깨우기 작업이 NeverDownPC가 없으면 스스로 지워지는 것만) · 0.11.10: 강제로 닫기는 한 번 더 묻고(정중한 닫기 실패한 「남은 것」만 · --force · 닫기 직전 다시 확인) · 0.11.9: 메모리 정리 2단계(그림자 판단 · 보호 12가지 · hb waste-keep/skip · 정중한 닫기만 · 후회 · 안전 신호 개수) · 0.11.8: 알림 고치기(D1 대화 기록에만 적힌 줄 건너뛰기 · resumedBy · hb limit-stalled · claude_limit) · 0.11.7: 메모리 정리 · 수시 정리 · 끝난 세션 저절로 보관(claude_tidy — 기본 끔) · 정리 결과 tidy · 0.11.6: hb sent — 폴더 없는 프로그램 이름(codex.exe 등)은 경로 모양으로 세지 않고 따로 한 줄(2026-11-27 이 PC에서 확인) · 0.11.5: 방금 보낸 것 보기(hb sent — 마지막 소식 본문을 메모리에만, 127.0.0.1 /api/sent, 보안 값 가림 · 2026-11-27) · 0.11.4: VBScript 없이 띄우기 — 예약 작업 3개(에이전트·지킴이·깨우기)를 wscript + .vbs 대신 conhost --headless로, 옛 설치는 켤 때 install.ps1 -Migrate로 옮김(2026-11-27) · 0.11.3: 잠금 켠 PC — 예약 작업으로 돈 Claude 세션의 작업 id(sessions[].task)도 표식으로(2026-11-26 실제 저장소 확인) · 0.11.2: 윈도 보안 확인과 멈춤(winsec.ps1·winsec.mjs — 위협이면 원격 조치·새 폰 연결·저절로 살리기·도우미 넣기 멈춤, 2026-11-26) · 0.11.1: 서버도 못 읽게 2단계 — 이름 잠그기(seal.mjs · pref_seal_on/off · 표식 비밀도 감싸 넘김, 2026-11-26) · 0.11.0: 서버도 못 읽게 1단계 — 자료 열쇠(datakey.json · 자격 있는 폰에 감싸 넘기기 · 폰 지우면 새 판, 2026-11-26) · 0.10.27: 열쇠 복제 알아채기(이어 가는 값 chain.json — 2026-11-26) · 0.10.26: 도우미 스킬 머리글 model·effort · /homebase 직접 부름 알아채기(2026-11-26)n
+const VERSION = "0.11.41"; // 0.11.41: 「살린 것」 — PC 사건 기록으로 날짜별 종류별 개수를 보내 서버 합계를 맞춤 · 사건마다 고정 번호(같은 사건을 두 번 세지 않게) · 0.11.40: 앱 안 대화 — PC의 Claude 로그인이 풀리면 오류 종류 login으로 알림 · 0.11.39: 앱 안 대화 — 질문마다 Claude를 새로 띄우고 같은 대화의 최근 몇 차례 글만 넘김(이 PC 안 chat/log에 7일) · 0.11.38: 앱 안 대화 — 긴 대화에서도 지금 고른 기간·답 모양을 차례마다 다시 알림 · 사건 기록 도구에 끝 시각·실제 종류 이름·잦은 기록 빼기·없는 종류면 있는 종류 안내 · 상태에 NeverDownPC 판 · 0.11.37: 앱 안 대화 — 폰이 이 PC를 보는 동안 2초마다 가벼운 확인으로 보낸 말을 바로 가져감 · 0.11.36: 앱 안 대화 — 목록 줄을 「주제: …」로 시작하고 줄마다 핵심 하나를 굵게 · 0.11.35: 앱 안 대화를 도우미 세션에서 이어 하기 — hb chat-log(이 PC가 만든 대화의 사람 말·답 글만 · 7일) · 조치 부탁은 「도우미에게 넘길 일」 표시 · 도구 한도로 덜 끝난 답 표시 · 0.11.34: 앱 안 대화 — 다음 질문을 그 답에 맞춘 2개(한 줄에 맞게)로 · 0.11.33: 앱 안 대화 — 다음 질문을 15자 안팎 짧은 물음 2~3개로 · 0.11.32: 앱 안 대화 — 웹 검색만 열기(페이지 열기 없음 · 검색어에 기록 속 이름 안 넣게 · 답 하나에 2번 · 몇 번 했는지와 사이트 이름을 답과 함께) · 0.11.31: 앱 안 대화 — 다음 질문을 그 답에 맞춘 3개로(빼먹지 않게) · 0.11.30: 앱 안 대화로 점검표 안내 — 설명서 도구가 항목별 하는 법 표도 읽음(항목 이름을 먼저 찾음) · 0.11.28: 앱 안 대화 — NeverDownPC 자신의 기록(업데이트·패스키·설정 바꿈)은 수상하다고 하지 않게 · 0.11.27: 앱 안 대화 — 읽는 기록 진행 알림(도구 이름만) · 설명서 찾기 도구(base_manual) · 답 모양 틀(결론·근거·할 수 있는 것·다음 질문) · 주제 필터 · 0.11.26:앱 안에서 PC와 이야기하기(기본 끔 — 읽기만 하는 Claude Code · 잠근 말·답) · hb sessions(세션·대화 시각) · 0.11.25: hb apps — 겹침 줄에서 같은 이름 프로그램(Claude 앱·Claude Code의 claude.exe)에 묶음 이름 · 0.11.24: 프로그램별 사용 기록(apphist.jsonl — 이 PC 안에만 30일 · 5분마다 묶음별 합계·많이 쓴 프로그램 · hb apps · 서버로 안 보냄) · 0.11.23: ChatGPT 대화 승인 방식이 일부만 보이던 것 — 긴 경로 모양(\?\C:)으로 적힌 기록 · 보관한 대화 · 아주 긴 차례도 읽음 · 0.11.22: 도우미 세션(지금 것·바뀌기 전 옛 것 — 첫 말이 도우미 표시)은 Remote Control 끊김(앱 다시 켜짐·메모리로 재움)으로 안 셈 · 0.11.21: 메모리가 모자라면 고른 종류 닫기(mem_close — 기본 끔 · 폰 서명 · 서버 스위치 shadow·live·off · 잘못 닫으면 그 종류 멈춤) · ChatGPT 대화가 남긴 프로그램 찾기(어느 AI 꼬리표 · 대화 작업 폴더) · 정리 목록 종류별 숫자 · 0.11.20: 주석·설명서 정리 · 파일 머리말 Apache-2.0(PC 프로그램 공개 — 코드 동작은 0.11.19와 같음) · 0.11.19: PC 다시 시작도 PC가 고정한 패스키로 직접 확인(직접 보낼 때·AI 요청 승인 때 · 모르는 패스키면 바로 한 번 다시 맞춤) · 0.11.18: 한도 뒤 세션 살리기(3일 넘은 한도 세션 · 한도 중 도우미 조치 기다림 · 풀리면 셈 비움 · 다시 켜짐 24시간 · 풀리기 ±30분 잠들지 않게 · attached면 끊김 아님) · Codex 승인 훅은 도구 종류만 · 사건에 대화 번호 없음 · 0.11.17: 기록이 조용한 미완료 차례를 멈춤 경고 대신 진행 중 안내로 표시 · 0.11.16: Codex PermissionRequest 즉시 감지·승인 알림·승인 대기 세션 표시 // 0.11.15: ChatGPT만 쓰는 PC 짝 맞추기 1단계 — 예약 작업 전에 깨우기가 ChatGPT 예약 작업도 · Claude 없는 PC엔 사용량 보기(Claude 설정 파일)를 켜지 않음 · 점검표 rc_server도 「해당 없음」 · 0.11.14: Claude 앱이 없는 PC는 claudeApp을 안 보내고 다시 켜지 않음 · 0.11.13: 「QR 한 번」 설치·연결 — 토큰 없이 설치한 PC는 화면에 연결 QR(127.0.0.1/adopt) · hb adopt · 0.11.12: 질문 단추(wrap_up ask)로 끝난 차례도 「대답 기다림」(앱이 completed로 적어도) · 0.11.11: Microsoft Store판 준비(스토어판이면 자체 업데이트 끔 · 별칭 · 웹 설치판에서 옮기기 · 지킴이 작업 · 첫 연결 — 웹 설치판엔 깨우기 작업이 NeverDownPC가 없으면 스스로 지워지는 것만) · 0.11.10: 강제로 닫기는 한 번 더 묻고(정중한 닫기 실패한 「남은 것」만 · --force · 닫기 직전 다시 확인) · 0.11.9: 메모리 정리 2단계(그림자 판단 · 보호 12가지 · hb waste-keep/skip · 정중한 닫기만 · 후회 · 안전 신호 개수) · 0.11.8: 알림 고치기(D1 대화 기록에만 적힌 줄 건너뛰기 · resumedBy · hb limit-stalled · claude_limit) · 0.11.7: 메모리 정리 · 수시 정리 · 끝난 세션 저절로 보관(claude_tidy — 기본 끔) · 정리 결과 tidy · 0.11.6: hb sent — 폴더 없는 프로그램 이름(codex.exe 등)은 경로 모양으로 세지 않고 따로 한 줄(2026-11-27 이 PC에서 확인) · 0.11.5: 방금 보낸 것 보기(hb sent — 마지막 소식 본문을 메모리에만, 127.0.0.1 /api/sent, 보안 값 가림 · 2026-11-27) · 0.11.4: VBScript 없이 띄우기 — 예약 작업 3개(에이전트·지킴이·깨우기)를 wscript + .vbs 대신 conhost --headless로, 옛 설치는 켤 때 install.ps1 -Migrate로 옮김(2026-11-27) · 0.11.3: 잠금 켠 PC — 예약 작업으로 돈 Claude 세션의 작업 id(sessions[].task)도 표식으로(2026-11-26 실제 저장소 확인) · 0.11.2: 윈도 보안 확인과 멈춤(winsec.ps1·winsec.mjs — 위협이면 원격 조치·새 폰 연결·저절로 살리기·도우미 넣기 멈춤, 2026-11-26) · 0.11.1: 서버도 못 읽게 2단계 — 이름 잠그기(seal.mjs · pref_seal_on/off · 표식 비밀도 감싸 넘김, 2026-11-26) · 0.11.0: 서버도 못 읽게 1단계 — 자료 열쇠(datakey.json · 자격 있는 폰에 감싸 넘기기 · 폰 지우면 새 판, 2026-11-26) · 0.10.27: 열쇠 복제 알아채기(이어 가는 값 chain.json — 2026-11-26) · 0.10.26: 도우미 스킬 머리글 model·effort · /homebase 직접 부름 알아채기(2026-11-26)n
 
 function log(...a) {
   const line = `${new Date().toISOString()} ${a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ")}\n`;
@@ -146,6 +147,7 @@ function startCollector() {
 // ── 사건 ─────────────────────────────────────────
 let events = [];
 const seen = new Set();
+const healDays = createHealDays(); let healDirty = true, healRetry = 0; // 켤 때 한 번 + 살린 일이 생길 때마다 날짜별 숫자를 보냄
 function evKey(e) { return `${e.t}|${e.kind}|${e.id}`; }
 function classify(e) {
   if (e.kind === "net_adapter" && /^e2f|^e1|^rt640/i.test(e.detail?.provider || "") && e.id === 27) return { ...e, kind: "ethernet_unplugged" };
@@ -157,7 +159,7 @@ function addEvent(e, persist = true) {
   seen.add(k);
   events.push(e);
   if (events.length > 2000) events = events.slice(-1500);
-  if (persist) try { fs.appendFileSync(EVENTS_PATH, JSON.stringify(e) + "\n"); } catch {}
+  if (persist) { try { fs.appendFileSync(EVENTS_PATH, JSON.stringify(e) + "\n"); } catch {} if (healDays.add(e)) healDirty = true; }
   return true;
 }
 function loadEvents() {
@@ -1146,6 +1148,8 @@ setInterval(syncPasskeys, 6 * 3600e3);
 const WIN_PROGS = /^(trustedinstaller|svchost|musnotification|musnotifyicon|mousocoreworker|usoclient|wuauclt|winlogon|wininit|logonui|explorer|shutdown|csrss|services|lsass|runtimebroker|systemsettings|startmenuexperiencehost|shellexperiencehost|sihost|powershell|cmd|node)\.exe$/i;
 function relayTool(t) { const s = String(t || ""); return /^mcp__/i.test(s) ? "MCP" : s.replace(/[^\w.-]/g, "").slice(0, 40); }
 function relayEvent(e) {
+  const u = e && config.evSalt ? evStableId(config.evSalt, e) : null; // 이름 잠금 표식이 바뀌어도 같은 사건은 같은 번호(잠그기 전 글자로 만듦)
+  if (u) e = { ...e, u };
   if (!e || !e.detail || typeof e.detail !== "object") return e;
   const d = { ...e.detail };
   if (/^claude_/.test(e.kind || "")) delete d.message;
@@ -1187,6 +1191,7 @@ async function pushRelay() {
   const keyRes = keyResults.splice(0, 20);
   const sentChecks = checksDirty;
   const sentSpecs = specsDirty;
+  const sentHeal = healDirty;
   const sentRamTop = ramTopNew.splice(0, 20);
   // 1분 묶음은 5분에 한 번만 실어 보냄(중계 서버 쓰기 횟수 아끼기)
   const sendRoll = Date.now() - lastRollPush >= 300_000;
@@ -1198,7 +1203,7 @@ async function pushRelay() {
     const r = await fetch(config.relay.url.replace(/\/$/, "") + "/v1/heartbeat", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${config.relay.deviceToken}` },
-      body: sentBody(sealedJson({ ...(wolState ? { wol: wolState } : {}), ...(chainPair ? { chain: chainPair } : {}), status: summary(), agents: agentsState, events: batch.map(relayEvent), rollup: roll, cmdResults: results, keyResults: keyRes.length ? keyRes : undefined, ...(dkRes.length ? { dkeyResults: dkRes } : {}), ...(dkWraps.length ? { dkeyWraps: dkWraps } : {}), phoneKeys: phoneKeys.list().map((p) => p.id), phoneKeyFps: phoneKeys.fps(), checks: checksDirty ? lastChecks : undefined, specs: sentSpecs ? lastSpecs : undefined, ramTop: sentRamTop.length ? sentRamTop : undefined }, (n) => { sealSent = n; })),
+      body: sentBody(sealedJson({ ...(wolState ? { wol: wolState } : {}), ...(chainPair ? { chain: chainPair } : {}), status: summary(), agents: agentsState, events: batch.map(relayEvent), ...(sentHeal ? { heal: healDays.forRelay() } : {}), rollup: roll, cmdResults: results, keyResults: keyRes.length ? keyRes : undefined, ...(dkRes.length ? { dkeyResults: dkRes } : {}), ...(dkWraps.length ? { dkeyWraps: dkWraps } : {}), phoneKeys: phoneKeys.list().map((p) => p.id), phoneKeyFps: phoneKeys.fps(), checks: checksDirty ? lastChecks : undefined, specs: sentSpecs ? lastSpecs : undefined, ramTop: sentRamTop.length ? sentRamTop : undefined }, (n) => { sealSent = n; })),
       signal: AbortSignal.timeout(15_000),
     });
     if (r.status === 409) { const jx = await r.json().catch(() => ({})); if (jx.error === "device_cloned") { if (!relayCloned) log("relay: this PC's connection key was used somewhere else - the relay paused this PC (remove it in the app and install again)"); relayCloned = true; throw new Error("device_cloned"); } }
@@ -1210,6 +1215,7 @@ async function pushRelay() {
     if (sentSpecs) specsDirty = false;
     const j = await r.json().catch(() => ({}));
     if (j.chain === "ok") chain.commit(chainPair);
+    if (sentHeal && j.heal === "ok") { healDirty = false; healRetry = 0; } else if (sentHeal && ++healRetry > 20) { healDirty = false; healRetry = 0; } // 받지 못하는 서버면 20번 뒤 멈춤(다음 살린 일 때 다시)
     if (MC_MODES.includes(j.memClose) && j.memClose !== memCloseMode) { memCloseMode = j.memClose; config.memCloseMode = j.memClose; saveConfig(); log("memclose mode " + j.memClose); } // 메모리 닫기 서버 스위치(shadow · live · off)
     relayNextS = Number.isFinite(j.next) ? j.next : 30;
     if (j.dkey === "ok") for (const w of dkWraps) dataKey.markWrapped(w);
@@ -2085,6 +2091,8 @@ setTimeout(writeLocalSnap, 5000); setInterval(writeLocalSnap, 60_000);
 
 // ── 시작 ─────────────────────────────────────────
 loadEvents();
+try { healDays.loadText(fs.readFileSync(EVENTS_PATH, "utf8")); } catch {}
+if (!config.evSalt) { config.evSalt = crypto.randomBytes(24).toString("hex"); try { saveConfig(); } catch {} } // 사건 고정 번호용 PC 안 열쇠(밖으로 안 나감)
 lastHookAt = [...events].reverse().find((e) => e.src === "claude_code")?.t || null;
 lastWinEventAt = [...events].filter((e) => e.src === "windows").map((e) => e.t).sort().pop() || null;
 // 켤 때 최근 7일 사건을 중계 서버로 다시 보냄(서버가 같은 사건은 거름 — 꺼져 있던 동안·등록 전 기록 메우기)
