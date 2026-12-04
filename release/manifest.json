@@ -1,7 +1,7 @@
 {
- "version": "20261204T0531",
+ "version": "20261204T0549",
  "files": {
-  "agent.mjs": "e58714efe1d71f46ab4ce2c5a580f19ef2805d8243c900ee690ad185ddb37e29",
+  "agent.mjs": "09b58b147966d493328d33631b8e3078f34fabcd10e271b8d556b5f82965b699",
   "store.mjs": "40ea1a026b7b92a8508f7747d2371d6b9f5cc44d64449fc535d687291a762c1a",
   "auto.mjs": "7c84f69d8ad1ff545d1d1aa4b4afc61285a95cf47bf366cb2928eef8c9fe434e",
   "peer.mjs": "ca875a67b7e0374159f5058b218f3f5470e4b9b96cf7159b7acac448151415ea",
@@ -25,7 +25,7 @@
   "checks.mjs": "bac18e4a87bac5c86871b5ee4d9b6aef34d11d4f08773947b540de44669071b4",
   "claude-paths.mjs": "7df25eb6ab703751cee036a1a74d1bb07c50d140bf291ed29948e5c657a4c4f6",
   "claim.mjs": "e905df54da46a91e3017639a4dd3b875bcc2f20a776bde7157b065018a875064",
-  "hb.mjs": "38629772f079cd49a03b79bcaa25cbd10d7d724380eea03b89c22d0cecd34926",
+  "hb.mjs": "f5e85c9b1be7e6573851f67a145afc0884ed39fc3c774d6d65f4b9a8b0f22cb1",
   "phone-code.mjs": "71cda616beb8ce86984410f774df1b1f2f53a1c90a17f5b2ccc0427e0a256a70",
   "phonekeys.mjs": "c3001e02b9ba6ea23c399d51849c363acb4798dda4faeb73ec8796c8d404a725",
   "rc-server.mjs": "47f9158086f02710fccf06e74ea2773eaf03897a8c873cb681d57e206a8365a7",
@@ -61,7 +61,7 @@
   "MANUAL.en.md": "594f0a75ef557180d305f0d8fdbfceecaab4d7bf4e91c29e9f20db36db7a5ad7"
  },
  "stage": {
-  "until": "2026-12-05T05:31:23.478Z",
+  "until": "2026-12-05T05:49:25.537Z",
   "devs": [
    "c9a146fb015c9467"
   ]

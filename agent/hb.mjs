@@ -154,7 +154,7 @@ try {
     const gb = (mb) => (mb >= 1024 ? Math.round(mb / 102.4) / 10 + "GB" : Math.round(mb) + "MB"), hh = (m) => (m >= 60 ? Math.round(m / 6) / 10 + K("시간", "h") : m + K("분", "min"));
     const GL = { code: K("Claude Code 세션", "Claude Code sessions"), claude: K("Claude 앱", "Claude app"), codex: K("ChatGPT·Codex", "ChatGPT/Codex"), browser: K("브라우저", "Browsers"), llm: K("로컬 AI", "Local AI"), dev: K("개발 도구", "Dev tools"), win: K("윈도", "Windows"), other: K("그 밖", "Other") };
     const gn = (g) => GL[g] || g;
-    const mixTxt = (m) => m.groups.filter((x) => x.ramMb >= 100 || x.cpu >= 5).slice(0, 5).map((x) => `${gn(x.g)} ${x.n}${K("개", "×")} ${gb(x.ramMb)} CPU ${x.cpu}%`).join(" · ") + (m.progs.length ? " | " + m.progs.slice(0, 4).map((x) => `${x.name} ${gb(x.ramMb)}`).join(" · ") : "");
+    const mixTxt = (m) => m.groups.filter((x) => x.ramMb >= 100 || x.cpu >= 5).slice(0, 5).map((x) => `${gn(x.g)} ${x.n}${K("개", "×")} ${gb(x.ramMb)} CPU ${x.cpu}%`).join(" · ") + (m.progs.length ? " | " + m.progs.slice(0, 4).map((x, _i, a) => `${x.name}${a.filter((y) => y.name.toLowerCase() === x.name.toLowerCase()).length > 1 ? "(" + gn(x.g) + ")" : ""} ${gb(x.ramMb)}`).join(" · ") : ""); // 같은 이름이 둘이면(Claude 앱·Claude Code의 claude.exe) 묶음 이름을 붙임
     const until = process.argv[4] ? K(` (${at(endMs)}까지)`, ` (until ${at(endMs)})`) : "";
     console.log(K(`기간: ${hours}시간${until} · 기록 ${r.rows}줄(5분마다) · 기록 있는 시간 ${hh(r.coveredMin)} · 이 PC 시간`, `Range: ${hours} h${until} · ${r.rows} rows (every 5 min) · ${hh(r.coveredMin)} recorded · this PC's time`));
     if (!r.rows) { console.log(K("기록이 아직 없어요 — 에이전트가 켜져 있으면 5분마다 한 줄씩 쌓여요.", "No records yet — the agent adds a row every 5 minutes while it runs.")); process.exit(0); }
