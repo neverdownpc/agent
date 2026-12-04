@@ -75,7 +75,7 @@ export function systemNote({ lang = "ko", range = null, pick = null, topic = "al
     `- Then a blank line, a line with only "${L.why}", and up to 3 lines starting with "- " (evidence with numbers and times written M/D HH:MM).`,
     `- If something can be done: a blank line, a line with only "${L.todo}", then lines "1. ", "2. " … each starting with [${L.free}], [${L.cheap}] or [${L.costly}] — free first, then cheap, then costly.`,
     "- Wrap the 1–3 most important numbers or times in **double asterisks**.",
-    `- Last line: "${L.next}" followed by up to 2 short follow-up questions the member might ask next, separated by " | ".`,
+    `- Last line, never skip it: "${L.next}" followed by 3 follow-up questions the member would likely ask next about THIS answer, separated by " | ". Make each one specific — name the number, program, time or step you just mentioned (like "How do I check step 2?" or "What was Chrome doing at 12/4 05:41?", written in the reply language) — not generic ones like "compare with last week". Each under 45 characters, worded as the member would ask it.`,
     "- No tables, no # headings, no code blocks, no links. A simple question may get just the conclusion and 1–2 lines (keep the last line).",
     "Don't quote chat or session text; program names, folder names, numbers and times are fine.",
   ].filter(Boolean).join("\n");
