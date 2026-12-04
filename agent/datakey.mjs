@@ -103,6 +103,9 @@ export function createDataKey(dir, log = () => {}, opts = {}) {
     // 폰이 보낸 표식(예약 작업 고르기 등)을 이 PC의 이름으로 — 후보 중 표식이 같은 것
     plainOf(tag, candidates) { if (!isTag(tag) || !load()) return null; for (const c of candidates || []) if (typeof c === "string" && c && this.tag(c) === tag) return c; return null; },
     box(devId, tag, s) { if (!load()) return null; return { e: sec.e, ...gcmSeal(sec.k, Buffer.from(String(s), "utf8"), nameAad(devId, tag)) }; },
+    // 앱 안 대화: 폰이 잠근 말을 풀고(판이 같을 때만) 답을 같은 열쇠로 잠금 — AAD로 대화 번호·방향을 묶음
+    sealText(aad, s) { if (!load()) return null; return { e: sec.e, ...gcmSeal(sec.k, Buffer.from(String(s), "utf8"), aad) }; },
+    openText(box, aad) { if (!load() || !box || box.e !== sec.e) return null; try { return gcmOpen(sec.k, box, aad).toString("utf8"); } catch { return null; } },
     sentHas(tag) { return !!load() && meta.sent.e === sec.e && meta.sent.tags.includes(tag); },
     markSent(tags) { if (!load() || !tags.length) return; if (meta.sent.e !== sec.e) meta.sent = { e: sec.e, tags: [] }; for (const t of tags) if (!meta.sent.tags.includes(t)) meta.sent.tags.push(t); if (meta.sent.tags.length > 600) meta.sent.tags = meta.sent.tags.slice(-500); saveMeta(); },
     resetSent() { meta.sent = { e: 0, tags: [] }; saveMeta(); },

@@ -43,7 +43,9 @@ import { createPasskeys, passkeyChallengeText, PK_ACTIONS } from "./passkeys.mjs
 import { dpUnprotect, sealRelay } from "./dpapi.mjs";
 import { detectStore, migrateFromWeb, writeHbCmd, syncFile, storeMeterCommand, registerWatchdog, aliasPath, newLinkNonce, linkPageUrl, openUrl, readStartupState, LINK_RELAYS } from "./store.mjs"; // Microsoft Store판(2026-11-27)
 import { readClaudePlan, codexUsageOf } from "./plans.mjs"; // AI 플랜·Codex 사용량(2026-11-26)
-import { makeLine as appLine, appendLine as appAppend, APPHIST } from "./apphist.mjs"; // 프로그램별 사용 기록(이 PC 안에만 30일 — hb apps)
+import { makeLine as appLine, appendLine as appAppend, APPHIST, readLines as appRead, summarize as appSum, appsReport } from "./apphist.mjs"; // 프로그램별 사용 기록(이 PC 안에만 30일 — hb apps)
+import { listWork, workReport } from "./worktimes.mjs"; // 세션·대화 시각(hb sessions · base_sessions)
+import { runChat, convStore, dayCounter, chatDir, chatAad, cleanQuestion } from "./chat.mjs"; // 앱 안에서 PC와 이야기하기(기본 끔)
 import { createSentStore, localAuthOk, sentView } from "./sent.mjs"; // 방금 보낸 것 보기(hb sent — 2026-11-27)
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -59,7 +61,7 @@ const LOG_PATH = path.join(DATA, "agent.log");
 // 밖에 적는 명령은 별칭으로, 웹 설치판이 있던 PC면 옛 작업·옛 프로그램만 치움(연결·기록 그대로) — 옛 판이 47800을 비우게 listen 전에
 const STORE = detectStore(HERE);
 if (STORE.store) { try { migrateFromWeb(DATA, { log }); } catch (e) { log("store: move from the web install failed", String(e).slice(0, 160)); } }
-const VERSION = "0.11.25"; // 0.11.25: hb apps — 겹침 줄에서 같은 이름 프로그램(Claude 앱·Claude Code의 claude.exe)에 묶음 이름 · 0.11.24: 프로그램별 사용 기록(apphist.jsonl — 이 PC 안에만 30일 · 5분마다 묶음별 합계·많이 쓴 프로그램 · hb apps · 서버로 안 보냄) · 0.11.23: ChatGPT 대화 승인 방식이 일부만 보이던 것 — 긴 경로 모양(\?\C:)으로 적힌 기록 · 보관한 대화 · 아주 긴 차례도 읽음 · 0.11.22: 도우미 세션(지금 것·바뀌기 전 옛 것 — 첫 말이 도우미 표시)은 Remote Control 끊김(앱 다시 켜짐·메모리로 재움)으로 안 셈 · 0.11.21: 메모리가 모자라면 고른 종류 닫기(mem_close — 기본 끔 · 폰 서명 · 서버 스위치 shadow·live·off · 잘못 닫으면 그 종류 멈춤) · ChatGPT 대화가 남긴 프로그램 찾기(어느 AI 꼬리표 · 대화 작업 폴더) · 정리 목록 종류별 숫자 · 0.11.20: 주석·설명서 정리 · 파일 머리말 Apache-2.0(PC 프로그램 공개 — 코드 동작은 0.11.19와 같음) · 0.11.19: PC 다시 시작도 PC가 고정한 패스키로 직접 확인(직접 보낼 때·AI 요청 승인 때 · 모르는 패스키면 바로 한 번 다시 맞춤) · 0.11.18: 한도 뒤 세션 살리기(3일 넘은 한도 세션 · 한도 중 도우미 조치 기다림 · 풀리면 셈 비움 · 다시 켜짐 24시간 · 풀리기 ±30분 잠들지 않게 · attached면 끊김 아님) · Codex 승인 훅은 도구 종류만 · 사건에 대화 번호 없음 · 0.11.17: 기록이 조용한 미완료 차례를 멈춤 경고 대신 진행 중 안내로 표시 · 0.11.16: Codex PermissionRequest 즉시 감지·승인 알림·승인 대기 세션 표시 // 0.11.15: ChatGPT만 쓰는 PC 짝 맞추기 1단계 — 예약 작업 전에 깨우기가 ChatGPT 예약 작업도 · Claude 없는 PC엔 사용량 보기(Claude 설정 파일)를 켜지 않음 · 점검표 rc_server도 「해당 없음」 · 0.11.14: Claude 앱이 없는 PC는 claudeApp을 안 보내고 다시 켜지 않음 · 0.11.13: 「QR 한 번」 설치·연결 — 토큰 없이 설치한 PC는 화면에 연결 QR(127.0.0.1/adopt) · hb adopt · 0.11.12: 질문 단추(wrap_up ask)로 끝난 차례도 「대답 기다림」(앱이 completed로 적어도) · 0.11.11: Microsoft Store판 준비(스토어판이면 자체 업데이트 끔 · 별칭 · 웹 설치판에서 옮기기 · 지킴이 작업 · 첫 연결 — 웹 설치판엔 깨우기 작업이 NeverDownPC가 없으면 스스로 지워지는 것만) · 0.11.10: 강제로 닫기는 한 번 더 묻고(정중한 닫기 실패한 「남은 것」만 · --force · 닫기 직전 다시 확인) · 0.11.9: 메모리 정리 2단계(그림자 판단 · 보호 12가지 · hb waste-keep/skip · 정중한 닫기만 · 후회 · 안전 신호 개수) · 0.11.8: 알림 고치기(D1 대화 기록에만 적힌 줄 건너뛰기 · resumedBy · hb limit-stalled · claude_limit) · 0.11.7: 메모리 정리 · 수시 정리 · 끝난 세션 저절로 보관(claude_tidy — 기본 끔) · 정리 결과 tidy · 0.11.6: hb sent — 폴더 없는 프로그램 이름(codex.exe 등)은 경로 모양으로 세지 않고 따로 한 줄(2026-11-27 이 PC에서 확인) · 0.11.5: 방금 보낸 것 보기(hb sent — 마지막 소식 본문을 메모리에만, 127.0.0.1 /api/sent, 보안 값 가림 · 2026-11-27) · 0.11.4: VBScript 없이 띄우기 — 예약 작업 3개(에이전트·지킴이·깨우기)를 wscript + .vbs 대신 conhost --headless로, 옛 설치는 켤 때 install.ps1 -Migrate로 옮김(2026-11-27) · 0.11.3: 잠금 켠 PC — 예약 작업으로 돈 Claude 세션의 작업 id(sessions[].task)도 표식으로(2026-11-26 실제 저장소 확인) · 0.11.2: 윈도 보안 확인과 멈춤(winsec.ps1·winsec.mjs — 위협이면 원격 조치·새 폰 연결·저절로 살리기·도우미 넣기 멈춤, 2026-11-26) · 0.11.1: 서버도 못 읽게 2단계 — 이름 잠그기(seal.mjs · pref_seal_on/off · 표식 비밀도 감싸 넘김, 2026-11-26) · 0.11.0: 서버도 못 읽게 1단계 — 자료 열쇠(datakey.json · 자격 있는 폰에 감싸 넘기기 · 폰 지우면 새 판, 2026-11-26) · 0.10.27: 열쇠 복제 알아채기(이어 가는 값 chain.json — 2026-11-26) · 0.10.26: 도우미 스킬 머리글 model·effort · /homebase 직접 부름 알아채기(2026-11-26)n
+const VERSION = "0.11.26"; // 0.11.26: 앱 안에서 PC와 이야기하기(기본 끔 — 읽기만 하는 Claude Code · 잠근 말·답) · hb sessions(세션·대화 시각) · 0.11.25: hb apps — 겹침 줄에서 같은 이름 프로그램(Claude 앱·Claude Code의 claude.exe)에 묶음 이름 · 0.11.24: 프로그램별 사용 기록(apphist.jsonl — 이 PC 안에만 30일 · 5분마다 묶음별 합계·많이 쓴 프로그램 · hb apps · 서버로 안 보냄) · 0.11.23: ChatGPT 대화 승인 방식이 일부만 보이던 것 — 긴 경로 모양(\?\C:)으로 적힌 기록 · 보관한 대화 · 아주 긴 차례도 읽음 · 0.11.22: 도우미 세션(지금 것·바뀌기 전 옛 것 — 첫 말이 도우미 표시)은 Remote Control 끊김(앱 다시 켜짐·메모리로 재움)으로 안 셈 · 0.11.21: 메모리가 모자라면 고른 종류 닫기(mem_close — 기본 끔 · 폰 서명 · 서버 스위치 shadow·live·off · 잘못 닫으면 그 종류 멈춤) · ChatGPT 대화가 남긴 프로그램 찾기(어느 AI 꼬리표 · 대화 작업 폴더) · 정리 목록 종류별 숫자 · 0.11.20: 주석·설명서 정리 · 파일 머리말 Apache-2.0(PC 프로그램 공개 — 코드 동작은 0.11.19와 같음) · 0.11.19: PC 다시 시작도 PC가 고정한 패스키로 직접 확인(직접 보낼 때·AI 요청 승인 때 · 모르는 패스키면 바로 한 번 다시 맞춤) · 0.11.18: 한도 뒤 세션 살리기(3일 넘은 한도 세션 · 한도 중 도우미 조치 기다림 · 풀리면 셈 비움 · 다시 켜짐 24시간 · 풀리기 ±30분 잠들지 않게 · attached면 끊김 아님) · Codex 승인 훅은 도구 종류만 · 사건에 대화 번호 없음 · 0.11.17: 기록이 조용한 미완료 차례를 멈춤 경고 대신 진행 중 안내로 표시 · 0.11.16: Codex PermissionRequest 즉시 감지·승인 알림·승인 대기 세션 표시 // 0.11.15: ChatGPT만 쓰는 PC 짝 맞추기 1단계 — 예약 작업 전에 깨우기가 ChatGPT 예약 작업도 · Claude 없는 PC엔 사용량 보기(Claude 설정 파일)를 켜지 않음 · 점검표 rc_server도 「해당 없음」 · 0.11.14: Claude 앱이 없는 PC는 claudeApp을 안 보내고 다시 켜지 않음 · 0.11.13: 「QR 한 번」 설치·연결 — 토큰 없이 설치한 PC는 화면에 연결 QR(127.0.0.1/adopt) · hb adopt · 0.11.12: 질문 단추(wrap_up ask)로 끝난 차례도 「대답 기다림」(앱이 completed로 적어도) · 0.11.11: Microsoft Store판 준비(스토어판이면 자체 업데이트 끔 · 별칭 · 웹 설치판에서 옮기기 · 지킴이 작업 · 첫 연결 — 웹 설치판엔 깨우기 작업이 NeverDownPC가 없으면 스스로 지워지는 것만) · 0.11.10: 강제로 닫기는 한 번 더 묻고(정중한 닫기 실패한 「남은 것」만 · --force · 닫기 직전 다시 확인) · 0.11.9: 메모리 정리 2단계(그림자 판단 · 보호 12가지 · hb waste-keep/skip · 정중한 닫기만 · 후회 · 안전 신호 개수) · 0.11.8: 알림 고치기(D1 대화 기록에만 적힌 줄 건너뛰기 · resumedBy · hb limit-stalled · claude_limit) · 0.11.7: 메모리 정리 · 수시 정리 · 끝난 세션 저절로 보관(claude_tidy — 기본 끔) · 정리 결과 tidy · 0.11.6: hb sent — 폴더 없는 프로그램 이름(codex.exe 등)은 경로 모양으로 세지 않고 따로 한 줄(2026-11-27 이 PC에서 확인) · 0.11.5: 방금 보낸 것 보기(hb sent — 마지막 소식 본문을 메모리에만, 127.0.0.1 /api/sent, 보안 값 가림 · 2026-11-27) · 0.11.4: VBScript 없이 띄우기 — 예약 작업 3개(에이전트·지킴이·깨우기)를 wscript + .vbs 대신 conhost --headless로, 옛 설치는 켤 때 install.ps1 -Migrate로 옮김(2026-11-27) · 0.11.3: 잠금 켠 PC — 예약 작업으로 돈 Claude 세션의 작업 id(sessions[].task)도 표식으로(2026-11-26 실제 저장소 확인) · 0.11.2: 윈도 보안 확인과 멈춤(winsec.ps1·winsec.mjs — 위협이면 원격 조치·새 폰 연결·저절로 살리기·도우미 넣기 멈춤, 2026-11-26) · 0.11.1: 서버도 못 읽게 2단계 — 이름 잠그기(seal.mjs · pref_seal_on/off · 표식 비밀도 감싸 넘김, 2026-11-26) · 0.11.0: 서버도 못 읽게 1단계 — 자료 열쇠(datakey.json · 자격 있는 폰에 감싸 넘기기 · 폰 지우면 새 판, 2026-11-26) · 0.10.27: 열쇠 복제 알아채기(이어 가는 값 chain.json — 2026-11-26) · 0.10.26: 도우미 스킬 머리글 model·effort · /homebase 직접 부름 알아채기(2026-11-26)n
 
 function log(...a) {
   const line = `${new Date().toISOString()} ${a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ")}\n`;
@@ -640,7 +642,7 @@ function summary() {
     agentVersion: VERSION,
     e2e: { v: 1, e: dataKey.epoch() },
     ...(winsecNow ? { winsec: { s: winsecNow.s, at: winsecNow.at } } : {}), // 윈도 보안 상태 종류와 그 상태가 된 시각만 // 서버도 못 읽게 — 자료 열쇠 판 번호(폰이 「받았나」를 맞춰 봄 · 값 자체는 안 나감)
-    prefs: { codexHelper: codexInstalled() ? config.codexHelper !== false : undefined, keepAwake: config.keepAwake !== false, relaunch: config.heal.relaunchClaudeApp !== false, auto: autoPrefs(config), remoteActions: config.remoteActions !== false, rcServer: !!config.rcServer.enabled, pausedUntil: isPaused() ? config.pausedUntil : null, wakeForSched: config.wakeForSched === true, showNames: config.showNames === true, seal: config.seal === true, usageMeter: config.usageMeter === true, myProgs: config.myProgs === true, tidy: tidyPrefs(config), memClose: (() => { const m = mcPrefs(config); return { on: m.on, kinds: m.kinds, stopped: Object.keys(m.stopped), mode: memCloseMode, today: autoMem && autoMem.n ? autoMem.n.mem_close || 0 : 0 }; })(), claudeAutoContinue: claudeAutoContinue() }, // myProgs: 내 프로그램 지켜보기(기본 끔)
+    prefs: { codexHelper: codexInstalled() ? config.codexHelper !== false : undefined, keepAwake: config.keepAwake !== false, relaunch: config.heal.relaunchClaudeApp !== false, auto: autoPrefs(config), remoteActions: config.remoteActions !== false, rcServer: !!config.rcServer.enabled, pausedUntil: isPaused() ? config.pausedUntil : null, wakeForSched: config.wakeForSched === true, showNames: config.showNames === true, seal: config.seal === true, chat: config.chat === true, usageMeter: config.usageMeter === true, myProgs: config.myProgs === true, tidy: tidyPrefs(config), memClose: (() => { const m = mcPrefs(config); return { on: m.on, kinds: m.kinds, stopped: Object.keys(m.stopped), mode: memCloseMode, today: autoMem && autoMem.n ? autoMem.n.mem_close || 0 : 0 }; })(), claudeAutoContinue: claudeAutoContinue() }, // myProgs: 내 프로그램 지켜보기(기본 끔)
     ...(config.usageMeter === true ? { usage: usageSummary() } : {}), // Claude 사용량(켰을 때만)
     wake: { timers: wakeTimersState, planned: wakePlan.length, next: wakePlan[0]?.at || null },
     agentStartedAt: startedAt,
@@ -793,6 +795,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && u.pathname === "/api/agents") {
       return send(res, 200, { ...agentsState, claudeCode: { ...agentsState.claudeCode, sessions: sessionList() } });
     }
+    if (req.method === "GET" && (u.pathname === "/api/apps" || u.pathname === "/api/sessions")) { // 프로그램별 기록 · 세션·대화 시각 — 글로(MCP base_apps · base_sessions)
+      const hours = Math.max(1, Math.min(720, Number(u.searchParams.get("hours")) || 24)), e = Date.parse(u.searchParams.get("end") || ""), end = Number.isFinite(e) ? e : Date.now();
+      const text = u.pathname === "/api/apps" ? appsReport(appSum(appRead(fs, path.join(DATA, APPHIST.file), { hours, end })), { K, hours, endMs: end, untilSet: Number.isFinite(e) }).join("\n") : workReport(listWork({ hours, end }), { K, hours, end }).join("\n");
+      return send(res, 200, { hours, text });
+    }
     if (req.method === "GET" && u.pathname === "/api/events") {
       const hours = Math.min(24 * 30, Number(u.searchParams.get("hours") || 24));
       const since = new Date(Date.now() - hours * 3600e3).toISOString();
@@ -876,6 +883,38 @@ function cmdReport(id, state, message) {
   const e = { src: "homebase", t: new Date().toISOString(), kind: "remote_action_pc", id: `${id}:${state}`, detail: { state, message: message || null } };
   addEvent(e);
   setTimeout(pushRelay, 2000); // 결과는 30초를 기다리지 않고 바로
+}
+// ── 앱 안에서 PC와 이야기하기: 잠긴 말 하나 → 확인·풀기 → 읽기만 하는 Claude Code → 잠근 답 ──
+let chatBusy = false;
+const chatConvs = convStore(chatDir(DATA)), chatDay = dayCounter(chatDir(DATA));
+async function chatAnswer(cid, body) {
+  if (!config.relay?.url || !config.relay.deviceToken) return;
+  try { await fetch(config.relay.url.replace(/\/$/, "") + "/v1/chat/answer", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${config.relay.deviceToken}` }, body: JSON.stringify({ cid, ...body }), signal: AbortSignal.timeout(20_000) }); }
+  catch (e) { log("chat answer not sent", String(e.message || e).slice(0, 80)); }
+}
+async function handleChat(m) {
+  const cid = String(m?.cid || ""), dev = config.relay?.deviceId;
+  if (!/^[\w-]{8,40}$/.test(cid) || !dev) return;
+  if (config.chat !== true) return chatAnswer(cid, { err: "off" });
+  if (winsecThreat()) return chatAnswer(cid, { err: "winsec" });
+  if (chatBusy) return chatAnswer(cid, { err: "busy" });
+  const v = await phoneKeys.verifyChat(dev, m);
+  if (!v.ok) { log("chat refused", v.why); return chatAnswer(cid, { err: "sig" }); }
+  let q = null;
+  try { q = cleanQuestion(JSON.parse(dataKey.openText(m.box, chatAad(dev, cid, "q")) || "null")); } catch {}
+  if (!q) { log("chat refused", "box"); return chatAnswer(cid, { err: "sig" }); }
+  const exe = findClaudeExe();
+  if (!exe) return chatAnswer(cid, { err: "noclaude" });
+  if (!chatDay.take()) return chatAnswer(cid, { err: "day" });
+  chatBusy = true;
+  log("chat start", v.phone, q.deep ? "opus" : "sonnet"); // 말 글자는 기록에 안 남김
+  runChat({ exe, dataDir: DATA, nodeExe: process.execPath, mcpScript: path.join(HERE, "chat-mcp.mjs"), q, convs: chatConvs }, (r) => {
+    chatBusy = false;
+    log("chat done", r.err || "ok", r.ms ? Math.round(r.ms / 1000) + "s" : "");
+    if (r.err) return chatAnswer(cid, { err: r.err, ...(r.resetAt ? { resetAt: r.resetAt } : {}) });
+    const box = dataKey.sealText(chatAad(dev, cid, "a"), JSON.stringify({ t: r.answer, conv: q.conv, read: r.read, ms: r.ms }));
+    chatAnswer(cid, box ? { box } : { err: "fail" });
+  });
 }
 async function runCommand(c) {
   if (!c?.id || executedCmds.has(c.id)) return;
@@ -984,6 +1023,13 @@ async function runCommand(c) {
   }
   if (MC_PREF_RE.test(c.action)) { const r = applyMcPref(config, c.action); config.memClose = r.memClose; mcLow.since = null; return prefDone(r.msg); } // 메모리가 모자라면 고른 종류 닫기
   if (TIDY_PREF_RE.test(c.action)) { const r = applyTidyPref(config, c.action); config.tidy = r.tidy; if (c.action === "pref_tidy_off") wstat("off"); return prefDone(r.msg); } // 수시 정리(2026-11-27)
+  if (c.action === "pref_chat_on" || c.action === "pref_chat_off") { // 앱 안에서 PC와 이야기하기(기본 끔)
+    const on = c.action === "pref_chat_on";
+    if (on && !dataKey.ready()) return cmdReport(c.id, "failed", "이 PC의 자료 열쇠를 만들지 못했어요");
+    if (on && !findClaudeExe()) return cmdReport(c.id, "failed", "이 PC에서 Claude Code를 찾지 못했어요 — Claude 데스크톱 앱이 깔려 있어야 해요");
+    config.chat = on;
+    return prefDone(on ? "앱 안에서 PC와 이야기하기 — 켬" : "앱 안에서 PC와 이야기하기 — 끔");
+  }
   if (c.action === "pref_names_on" || c.action === "pref_names_off") { config.showNames = c.action.endsWith("_on"); setTimeout(checkAgents, 500); return prefDone(config.showNames ? "세션·예약 작업 이름 보이기 — 켬" : "세션·예약 작업 이름 보이기 — 끔"); }
   if (c.action === "pref_usage_on" || c.action === "pref_usage_off") { // Claude 사용량 보기 — Claude 설정의 상태 줄을 걸거나 원래대로
     const on = c.action.endsWith("_on");
@@ -1140,6 +1186,7 @@ async function pushRelay() {
     if (dkeyResults.length || (j.dkey === "ok" && dkeyWrapsDue(true))) setTimeout(pushRelay, 2000); // 옛 서버(dkey 모름)면 다시 보내지 않음
     if (regs.length || (Array.isArray(j.keyRevokes) && j.keyRevokes.length)) doChecks();
     for (const c of Array.isArray(j.commands) ? j.commands : []) runCommand(c);
+    if (j.chat && typeof j.chat === "object") handleChat(j.chat); // 앱 안 대화 — 잠긴 말 하나
     if (keyResults.length) setTimeout(pushRelay, 2000);
     maybeRotate();
   } catch (e) {
