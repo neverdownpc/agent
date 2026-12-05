@@ -82,6 +82,18 @@ public static class NvmeHealth {
   }
 } catch {}
 $every = [math]::Max(1, [int](60 / $Interval)); $tick = 0
+# External drives (USB, 1394/Thunderbolt, SD, MMC): decided here by bus type only - no model, serial or bus name leaves this script
+$extMap = @{}; $extKeys = ''
+function Get-ExtMap {
+  $m = @{}
+  try {
+    foreach ($p in @(Get-Partition -ErrorAction Stop | Where-Object { $_.DriveLetter })) {
+      $dk = $null; try { $dk = $p | Get-Disk -ErrorAction Stop } catch {}
+      if ($dk -and @('USB', '1394', 'SD', 'MMC') -contains [string]$dk.BusType) { $m[([string]$p.DriveLetter).ToUpper() + ':'] = $true }
+    }
+  } catch {}
+  return $m
+}
 
 Get-Counter -Counter $paths -SampleInterval $Interval -Continuous | ForEach-Object {
   $v = @{}; $g3 = 0.0; $gc = 0.0; $gseen = $false
@@ -92,9 +104,12 @@ Get-Counter -Counter $paths -SampleInterval $Interval -Continuous | ForEach-Obje
     if ($k -eq 'gpuEng') { $gseen = $true; if ($s.InstanceName -match 'engtype_3d') { $g3 += [double]$s.CookedValue } elseif ($s.InstanceName -match 'engtype_compute') { $gc += [double]$s.CookedValue }; continue }
     if ($v.ContainsKey($k)) { $v[$k] += [double]$s.CookedValue } else { $v[$k] = [double]$s.CookedValue }
   }
+  # refresh the external map every 10 minutes or when the drive letters change
+  $keysNow = (@([System.IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady -and $_.DriveType -eq 'Fixed' } | ForEach-Object { $_.Name }) -join ',')
+  if (($tick % ($every * 10)) -eq 0 -or $keysNow -ne $extKeys) { $extMap = Get-ExtMap; $extKeys = $keysNow }
   $disks = @()
   foreach ($d in [System.IO.DriveInfo]::GetDrives()) {
-    if ($d.IsReady -and $d.DriveType -eq 'Fixed') { $disks += [ordered]@{ name = $d.Name.TrimEnd('\'); totalGb = [math]::Round($d.TotalSize / 1GB, 1); freeGb = [math]::Round($d.AvailableFreeSpace / 1GB, 1) } }
+    if ($d.IsReady -and $d.DriveType -eq 'Fixed') { $dn = $d.Name.TrimEnd('\'); $e = [ordered]@{ name = $dn; totalGb = [math]::Round($d.TotalSize / 1GB, 1); freeGb = [math]::Round($d.AvailableFreeSpace / 1GB, 1) }; if ($extMap[$dn.ToUpper()]) { $e['ext'] = $true }; $disks += $e }
   }
   $row = [ordered]@{
     t          = $_.Timestamp.ToUniversalTime().ToString('o')

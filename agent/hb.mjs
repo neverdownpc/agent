@@ -188,10 +188,10 @@ try {
     }
   } else if (cmd === "disk") {
     // 디스크가 빠르게 찰 때: 디스크마다 남은 자리·1시간에 준 양 + 최근에 커진 폴더 + 그 폴더 세션(이 PC 안에서만 · 지우지 않음)
-    // 사용: hb disk [시간(기본 3, 최대 48)]
+    // 사용: hb disk [시간(기본 3, 최대 720)]
     const { growScan, diskReport } = await import("./diskscan.mjs");
     const { listWork } = await import("./worktimes.mjs");
-    const hours = Math.max(1, Math.min(48, Number(process.argv[3]) || 3));
+    const hours = Math.max(1, Math.min(720, Number(process.argv[3]) || 3)); // 천천히 참은 몇 주 — 336(14일)까지 봄
     const api = await get("/api/disk", 10_000).catch(() => null);
     const since = Date.now() - hours * 3600e3, home = os.homedir();
     const letters = (api?.disks || []).map((d) => d.d + path.sep);
@@ -201,6 +201,13 @@ try {
     const list = [...a.list, ...b.list].sort((x, y) => y.bytes - x.bytes);
     const scan = { list, done: a.done && b.done, ms: a.ms + b.ms, dirs: a.dirs + b.dirs };
     console.log(diskReport({ api, scan, work: listWork({ hours: Math.max(hours, 24) }), hours, K }).join("\n"));
+  } else if (cmd === "disk-restore") {
+    // 앱에서 압축 보관한 Claude Code 대화 기록 되돌리기 — 원래 자리·원래 시각으로(같은 이름이 있으면 건너뜀)
+    const { restoreArchive, archivedCount } = await import("./diskpick.mjs");
+    const before = archivedCount();
+    if (!before.n) console.log(K("압축 보관한 대화 기록이 없어요.", "No archived conversation logs."));
+    else { const r = restoreArchive();
+    console.log(K(`대화 기록 ${r.restored}개를 되돌렸어요` + (r.skipped ? ` · ${r.skipped}개는 같은 이름이 이미 있어 그대로 뒀어요` : "") + ".", `Restored ${r.restored} conversation log(s)` + (r.skipped ? ` · left ${r.skipped} as is (same name already there)` : "") + ".")); }
   } else if (cmd === "waste") {
     // 쓸모없이 잡아먹는 프로그램 — 이름은 이 PC 안에서만, 번호로 닫음
     const j = await get("/api/waste?fresh=1", 90_000);
@@ -309,7 +316,7 @@ try {
     else if (j.error === "store") console.log(K("Microsoft Store판은 앱이 연 연결 화면을 써 주세요.", "For the Microsoft Store version, use the link page the app opened."));
     else console.log(K(`QR을 띄우지 못했어요: ${j.error || r.status}`, `Couldn't show the QR: ${j.error || r.status}`));
   } else {
-    console.log(K("사용", "Usage") + ": hb status | hb restart | hb checks | hb recheck | hb ping 이름 | hb login-stalled | hb limit-stalled | hb power-stalled | hb waste | hb waste-close ai|room 번호 | hb waste-keep|waste-skip ai 번호 | hb waste-result tidy closed|none|kept [--ses n] | hb waste-result ai|room|ssd none|kept | hb disk " + K("[시간]", "[hours]") + " | hb trend " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb apps " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb chat-log " + K("대화번호", "CHAT_ID") + " | hb adopt | hb sent | hb fixwifi | hb update | hb phone-code | hb usage-login | hb remote on|off | hb uninstall");
+    console.log(K("사용", "Usage") + ": hb status | hb restart | hb checks | hb recheck | hb ping 이름 | hb login-stalled | hb limit-stalled | hb power-stalled | hb waste | hb waste-close ai|room 번호 | hb waste-keep|waste-skip ai 번호 | hb waste-result tidy closed|none|kept [--ses n] | hb waste-result ai|room|ssd none|kept | hb disk " + K("[시간]", "[hours]") + " | hb disk-restore | hb trend " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb apps " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb chat-log " + K("대화번호", "CHAT_ID") + " | hb adopt | hb sent | hb fixwifi | hb update | hb phone-code | hb usage-login | hb remote on|off | hb uninstall");
     process.exit(2);
   }
 } catch (e) {

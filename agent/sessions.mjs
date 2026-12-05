@@ -295,6 +295,19 @@ export function busySessionDirs(now = Date.now()) {
   }
   return [...out];
 }
+// Claude 앱 세션 목록에 있는 대화의 기록 번호(보관한 것 포함) — 디스크 정리에서 이 대화 기록은 건드리지 않음
+// 앱 기록 폴더가 있는데 하나도 못 읽으면 null(모름 — 그때는 대화 기록을 정리 대상에서 통째로 뺌)
+export function appCliIds() {
+  const out = new Set(), files = sessionFiles();
+  let read = 0;
+  for (const f of files) {
+    let j; try { j = JSON.parse(fs.readFileSync(f, "utf8")); } catch { continue; }
+    read++;
+    for (const [k, v] of Object.entries(j || {})) if (/cli/i.test(k)) for (const x of [].concat(v)) if (typeof x === "string" && /^[\w-]{8,80}$/.test(x)) out.add(x);
+  }
+  if (!read && fs.existsSync(SESS_ROOT)) return files.length ? null : [];
+  return [...out];
+}
 // 그 세션들이 지금 보관됐나(정리 결과를 정직하게 셀 때 — 도우미가 말한 수 대신 실제 보관된 수)
 export function archivedCount(localIds) {
   const want = new Set(localIds || []); let n = 0;
