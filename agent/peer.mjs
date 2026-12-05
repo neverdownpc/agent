@@ -58,24 +58,28 @@ MESSAGE:
 ${text}`;
 }
 export function peerArgs(name, text) { return ["-p", peerPrompt(name, text), "--model", "haiku", "--allowedTools", "ListAgents,SendMessage,ToolSearch", "--output-format", "text"]; }
-// 꺼진(잠든) 도우미 세션: 세션 번호(local_…)로 SendMessage하면 Claude 앱이 그 세션을 깨워 받게 함(2026-11-27 정전 뒤 「도우미가 꺼져 있음」으로 4ms 만에 실패하던 일 — 전수조사)
-// 보내는 글은 같은 정해 둔 한 줄(WAKE) · 받는 곳은 이 PC가 아는 도우미 세션 번호 하나
-export const LOCAL_ID_RE = /^local_[\w-]{8,72}$/;
-export function peerPromptId(id, text) {
-  return `You are a one-shot delivery step run by the NeverDownPC program on this PC. Load SendMessage with ToolSearch ("select:SendMessage"). Call SendMessage exactly once with "to" set to the ID below, copied exactly, and the MESSAGE copied exactly — this also wakes that session if it is asleep. Call no other tools and do nothing else. Finally print one line: SENT, or FAILED and the reason.
-
-ID:
-${id}
-
-MESSAGE:
-${text}`;
+// 꺼진(잠든) 도우미 세션은 이 길로 못 깨움 — 화면 없는 Claude Code의 세션 목록엔 꺼진 세션이 안 보이고, 번호로 보내도 「닿을 수 없음」으로 실패함
+// 그래서 꺼져 있으면 보내지 않고 바로 「잠듦」으로 실패 → 지금 상태 helperState "asleep" → 폰이 다음 부탁을 새 세션으로 열고 그 세션이 새 도우미가 됨
+// 세션이 지금 켜져 있나(세션 목록 ~/.claude/sessions/<pid>.json에서 번호·pid만): true · false(꺼짐) · null(목록을 못 읽음 — 모름)
+export function sessionLive(localId, dir = path.join(os.homedir(), ".claude", "sessions")) {
+  if (!/^local_[\w-]{8,72}$/.test(String(localId || ""))) return false;
+  let files; try { files = fs.readdirSync(dir).filter((f) => /^\d+\.json$/.test(f)); } catch { return null; }
+  for (const f of files) {
+    let j; try { j = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")); } catch { continue; }
+    if (!j || j.hostSessionId !== localId) continue;
+    try { process.kill(Number(j.pid), 0); return true; } catch {}
+  }
+  return false;
 }
-export function peerArgsId(id, text) { if (!LOCAL_ID_RE.test(String(id || ""))) throw new Error("bad id"); return ["-p", peerPromptId(id, text), "--model", "haiku", "--allowedTools", "SendMessage,ToolSearch", "--output-format", "text"]; }
+// 1분마다 본 결과로 「잠듦」 세기 — 두 번 연달아 꺼져 있어야 잠듦(앱이 막 다시 켜지는 중일 수 있어서) · 모르면(null) 그대로
+export const asleepStep = (n, live) => (live === true ? 0 : live === false ? (n | 0) + 1 : n | 0);
+export const isAsleep = (n) => (n | 0) >= 2;
 export const sentOk = (out) => /^\s*SENT\b/m.test(String(out || "")) && !/^\s*FAILED\b/m.test(String(out || ""));
 // 보내기 — cwd는 NeverDownPC 전용 빈 폴더(이 폴더의 세션은 NeverDownPC 기록·알림에서 뺌)
 export function peerDir(dataDir) { const d = path.join(dataDir, "peer"); try { fs.mkdirSync(d, { recursive: true }); } catch {} return d; }
-export function sendToSession({ exe, name, id, text, dataDir }, cb) {
-  let args; try { args = name ? peerArgs(name, text) : peerArgsId(id, text); } catch (e) { return cb(false, "bad target"); }
+export function sendToSession({ exe, name, text, dataDir }, cb) {
+  if (!name) return cb(false, "no name");
+  const args = peerArgs(name, text);
   execFile(exe, args, { cwd: peerDir(dataDir), windowsHide: true, timeout: 150_000, maxBuffer: 1 << 20, env: { ...process.env, NDPC_PEER: "1" } }, (err, out) => cb(!err && sentOk(out), String(out || (err && err.message) || "").slice(0, 200)));
 }
 

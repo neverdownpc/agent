@@ -94,3 +94,5 @@ export function pickDone(rec, day, any) {
 }
 // 결과 한 줄(숫자만 — 서버·폰이 읽음): c 닫음 · l 안 꺼져 그대로 · s 보관 맡김 · x 사용 중이 돼서 뺌
 export const resultMsg = (o) => `wpick c=${o.c | 0} l=${o.l | 0} s=${o.s | 0} x=${o.x | 0}`;
+// 보고: 세션 보관은 도우미에게 넣었을 때만 s=개수 · 못 넣었으면(도우미 세션이 멈춤 등) s=0 h=0 — 폰이 「보관하지 못했어요」로 보임(「도우미가 보관해요」 거짓 성공 막기)
+export const pickReport = (o) => resultMsg({ c: o.c, l: o.l, x: o.x, s: o.sent ? o.ses : 0 }) + (o.ses > 0 && !o.sent ? " h=0" : "");

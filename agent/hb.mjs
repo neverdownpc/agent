@@ -42,6 +42,7 @@ try {
     if (byFile) console.log(SANDBOX_NOTE());
     console.log(`${K("중계 서버", "Relay server")}: ${cfg.relay?.deviceToken || cfg.relay?.deviceTokenDp ? K("연결됨", "connected") + " (" + (cfg.relay.url || "") + ")" : K("아직 연결 안 됨", "not connected yet")}`);
     console.log(`${K("PC 이름", "PC name")}: ${cfg.deviceName || os.hostname()}`);
+    if (cfg.helperFail && cfg.helperFail.n) console.log(K(`도우미에게 부탁 넣기: ${cfg.helperFail.since}부터 ${cfg.helperFail.n}번 연달아 실패`, `Helper requests: ${cfg.helperFail.n} failure(s) in a row since ${cfg.helperFail.since}`) + (cfg.helperFail.why === "asleep" ? K(" — 도우미 세션이 멈춰 있어요. Claude 앱에서 그 세션을 한 번 열거나, 폰 앱에서 도우미에게 한 번 물어 주세요(새 세션이 도우미가 돼요)", " — the helper session is stopped. Open it once in the Claude app, or ask the helper once from the phone app (a new session becomes the helper)") : "")); // 저절로 살리기·골라서 정리하기·바로 묻기가 도우미에게 닿는지(자기 점검)
     if (h && h.winsec) console.log(K("윈도 보안: ", "Windows Security: ") + ({ ok: K("정상", "OK"), off: K("실시간 보호 꺼짐(주의 — 멈추지 않음)", "real-time protection off (caution — not paused)"), threat: K("처리 안 된 위협 있음 — 원격 조치·새 폰 연결·저절로 살리기·도우미 넣기 멈춤", "unhandled threat — remote actions, new phone links, auto-rescue and helper requests paused"), unknown: K("읽지 못함(멈추지 않음)", "couldn't read (not paused)") }[h.winsec] || h.winsec));
   } else if (cmd === "checks" || cmd === "recheck") {
     let c, byFile = false;
