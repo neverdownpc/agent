@@ -80,17 +80,20 @@ export function checkPick(P, pick, now = Date.now()) {
   return { ses: got.filter((x) => x.g === "ses"), ai: got.filter((x) => x.g === "ai") };
 }
 
-// 하루 횟수 · 연속 두 번 실패하면 그날 멈춤 — rec = { day, n, fails }
+// 하루 횟수 · 연속 두 번 실패하면 그날 멈춤 — rec = { day, n, fails, g }
+// g=2: 도우미 쪽 사정(세션 보관을 못 맡김)은 실패로 안 세는 판 — g가 없는 옛 기록의 실패 셈은 믿지 않고 비움(옛 판이 도우미 꺼짐을 실패로 세어 그날 정리가 통째로 멈췄음)
+const GEN = 2;
+const fresh = (rec, day) => (rec && rec.day === day ? { ...rec, fails: rec.g === GEN ? rec.fails || 0 : 0, g: GEN } : { day, n: 0, fails: 0, g: GEN });
 export function pickGate(rec, day) {
-  const r = rec && rec.day === day ? rec : { day, n: 0, fails: 0 };
+  const r = fresh(rec, day);
   if (r.fails >= WPICK.failStop) return { ok: false, why: "stopped", rec: r };
   if (r.n >= WPICK.perDay) return { ok: false, why: "day", rec: r };
   return { ok: true, rec: { ...r, n: r.n + 1 } };
 }
-// 끝난 뒤: 하나라도 됐으면 실패 셈을 비움 · 아무것도 안 됐으면 하나 더
-export function pickDone(rec, day, any) {
-  const r = rec && rec.day === day ? rec : { day, n: 0, fails: 0 };
-  return { ...r, fails: any ? 0 : (r.fails || 0) + 1 };
+// 끝난 뒤: 하나라도 됐으면 실패 셈을 비움 · 아무것도 안 됐으면 하나 더 · soft(도우미 세션이 꺼져 보관을 못 맡김 — 아무것도 건드리지 않았고 사람이 할 일이 아님)면 셈은 그대로
+export function pickDone(rec, day, any, soft = false) {
+  const r = fresh(rec, day);
+  return { ...r, fails: any ? 0 : soft ? r.fails : r.fails + 1 };
 }
 // 결과 한 줄(숫자만 — 서버·폰이 읽음): c 닫음 · l 안 꺼져 그대로 · s 보관 맡김 · x 사용 중이 돼서 뺌
 export const resultMsg = (o) => `wpick c=${o.c | 0} l=${o.l | 0} s=${o.s | 0} x=${o.x | 0}`;
