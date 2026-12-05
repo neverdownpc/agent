@@ -1,7 +1,7 @@
 {
- "version": "20261205T1703",
+ "version": "20261205T1719",
  "files": {
-  "agent.mjs": "42b8815f9d803d0625d1ed6fcc10b7166e8f256f8bcd1fbab4a13603f12a86dc",
+  "agent.mjs": "00aadc4231aac10f8c041adce093513318009908122e7c7bfd4f2c2f4bef0881",
   "store.mjs": "40ea1a026b7b92a8508f7747d2371d6b9f5cc44d64449fc535d687291a762c1a",
   "auto.mjs": "7c84f69d8ad1ff545d1d1aa4b4afc61285a95cf47bf366cb2928eef8c9fe434e",
   "peer.mjs": "ca875a67b7e0374159f5058b218f3f5470e4b9b96cf7159b7acac448151415ea",
@@ -49,6 +49,7 @@
   "worktimes.mjs": "0086503507be97f7406da7cdd2830e6a77e18285181316ed7fce61624a012624",
   "disk.mjs": "27dfa9a2c9cac7c50ae6b366a3a6e5e551bda6acd43276addac9588b6c1ff722",
   "diskscan.mjs": "8c46d2fb6b610e83726f7d769b5e432c3304979b5915240e547b409026ade983",
+  "wurestart.mjs": "c49deda0c02d65f61915c2eb6b89e86e77c28060314efe9985795f8fc60cafd7",
   "chat.mjs": "9f228ac703f81fdbb97ee5b2fdb6dd7dbc8820d709603a78942dae9d714eb099",
   "chat-mcp.mjs": "9cdd894f1bea085a104c1a584638b744d3d71ec9ac00f91199499fe5bb529221",
   "healdays.mjs": "64ae51c27c3e498f8cad61ad223a15f96c53e06789e0cb048e4f9c967b2bfc8d",
@@ -65,11 +66,11 @@
   "awake.ps1": "665db0781e6e55fcd4148bd286e6dbc3ca84ed7dcf3b226ef394b35481f5f26a",
   "uninstall.ps1": "8691c314091d10cb728aee405078c5d3bdfa632e6b8f5cd56a94a07c323090b5",
   "SKILL.md": "20f2d3e14a8eb8aa1449aeb8ac10cbd77d5b1bd7001950b6864ad5759dcccf45",
-  "MANUAL.md": "8c37fe4716090bf57012f0096d9f54c23e7fd0ee2eaaa03c2fabf66d6785dd84",
-  "MANUAL.en.md": "5466b2bc4d7441d4ebe8b91cc1962a6072cc1495a7e50f20321c19d212e6b5cf"
+  "MANUAL.md": "8c23d8abd24eb8999bcd324d4cedac84f54facfb5fbf88021511cf2b88366b24",
+  "MANUAL.en.md": "c371ee3235cc595ff66a3a1becef40c623a236b747dd7f24de68a3ae8f14d639"
  },
  "stage": {
-  "until": "2026-12-06T17:03:14.437Z",
+  "until": "2026-12-06T17:19:30.541Z",
   "devs": [
    "c9a146fb015c9467"
   ]
