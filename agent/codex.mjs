@@ -175,7 +175,7 @@ export function codexRemote(rc, { remote, running, relayOk }, mem = {}, now = Da
 export const CODEX_ASK = {
   codex_ask_checks: { ko: "NeverDownPC: 점검 같이 끝내자", en: "NeverDownPC: let's finish the checklist", ja: "NeverDownPC: 点検を一緒に終わらせよう" },
   codex_ask_waste_ai: { ko: "NeverDownPC: 쓸모없이 잡아먹는 프로그램 정리해 줘", en: "NeverDownPC: clean up wasteful programs", ja: "NeverDownPC: 無駄に食っているプログラムを整理して" },
-  codex_ask_waste_room: { ko: "NeverDownPC: AI 작업 자리 확인해 줘", en: "NeverDownPC: check the room for AI work", ja: "NeverDownPC: AI作業の余裕を確認して" },
+  codex_ask_waste_room: { ko: "NeverDownPC: 메모리 부족 확인해 줘", en: "NeverDownPC: check low memory", ja: "NeverDownPC: メモリ不足を確認して" },
   codex_ask_waste_ssd: { ko: "NeverDownPC: SSD가 뜨거운 까닭 봐 줘", en: "NeverDownPC: find out why the SSD is hot", ja: "NeverDownPC: SSDが熱い理由を見て" },
 };
 // codex.exe queue — 이미 있는 대화에 말을 넣으면 켜져 있는 Codex 앱이 바로 받아 돎(2026-11-26 실제: 받은 지 8초 만에 답)
