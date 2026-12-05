@@ -24,7 +24,7 @@ This is the Windows program that [NeverDownPC](https://neverdownpc.com) installs
 
 The code here is **exactly the files the installer puts on your PC** — the same bytes as the signed install bundle. You can read every line of what runs on your computer.
 
-Version: **0.11.44** · install bundle `20261205T1447`
+Version: **0.11.45** · install bundle `20261205T1534`
 
 ## What it does
 
@@ -43,7 +43,7 @@ To see exactly what your PC sent last, run `hb sent` on the PC. The full list is
 
 ## Check that this matches what's on your PC
 
-Every version is one commit with a tag (`v0.11.44`). Each file's SHA-256 is listed in the signed bundle list at <https://neverdownpc.com/dl/manifest.json> (signature: `manifest.sig`, ECDSA P-256 with the key in `agent/release-pub.json`). A copy of that list is in [`release/`](release/).
+Every version is one commit with a tag (`v0.11.45`). Each file's SHA-256 is listed in the signed bundle list at <https://neverdownpc.com/dl/manifest.json> (signature: `manifest.sig`, ECDSA P-256 with the key in `agent/release-pub.json`). A copy of that list is in [`release/`](release/).
 
 In PowerShell, from this folder:
 

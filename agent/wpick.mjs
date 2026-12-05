@@ -7,6 +7,7 @@
 export const WPICK = { perDay: 10, failStop: 2, listMs: 5 * 60e3, maxSes: 15, maxAi: 25 };
 export const WPICK_LIST = "waste_pick_list";
 export const WPICK_RE = /^waste_pick_([0-9a-f]{8})_([0-9a-z]{1,10})$/;
+const BR_EXE = { chrome: "chrome", edge: "msedge", firefox: "firefox", whale: "whale", brave: "brave" };
 const MAX_N = WPICK.maxSes + WPICK.maxAi; // 번호 1..40 → 묶음 숫자는 2^40 아래(정수로 안전)
 
 // 고른 번호(1부터) → 36진 묶음 글자
@@ -59,8 +60,13 @@ export function buildPick(L, now = Date.now()) {
     items.push({ n, g: "ai", i: a.i, pick: !why });
     view.ai.push({ n, k: a.kind || "other", nm: (a.names || []).slice(0, 3).map((s) => String(s).replace(/\.exe$/i, "").slice(0, 30)), p: a.folder ? String(a.folder).slice(0, 40) : null, q: Math.max(0, Math.round(Number(a.quietMins) || 0)), mb: Math.round(Number(a.ramMb) || 0), ...(why ? { u: why } : {}) });
   }
-  for (const b of (L.browsers || []).slice(0, 5)) view.br.push({ k: String(b.k).slice(0, 12), mb: Math.round(Number(b.ramMb) || 0) });
-  return { ticket: L.list, at: now, items, view: { v: 1, ticket: L.list, availMb: L.availMb ?? null, totalMb: L.totalMb ?? null, ...view } };
+  // 다른 프로그램(회원이 켠 것 — 안내만): 홈 「AI 작업 자리」 카드와 같은 셈(거의 안 쓰며 200MB 넘음 · CPU 5% 넘음)
+  const oth = (L.room || []).filter((x) => (x.idle && x.ramMb >= 200) || x.cpu >= 5).slice(0, 8);
+  const exeOf = (s) => String(s || "").toLowerCase().replace(/\.exe$/, "");
+  view.oth = oth.map((x) => ({ nm: String(x.name || "?").replace(/\.exe$/i, "").slice(0, 30), mb: Math.round(Number(x.ramMb) || 0), ...(x.cpu >= 5 ? { busy: 1 } : {}) }));
+  const inOth = new Set(oth.map((x) => exeOf(x.name)));
+  for (const b of (L.browsers || []).slice(0, 5)) if (!inOth.has(BR_EXE[b.k] || b.k)) view.br.push({ k: String(b.k).slice(0, 12), mb: Math.round(Number(b.ramMb) || 0) }); // 「다른 프로그램」에 이미 있는 브라우저는 두 번 안 셈
+  return { ticket: L.list, at: now, items, view: { v: 2, ticket: L.list, availMb: L.availMb ?? null, totalMb: L.totalMb ?? null, ...view } };
 }
 
 // 고른 번호 확인: 같은 목록 · 5분 안 · 고를 수 있는 것만(하나라도 아니면 아무것도 안 함)
