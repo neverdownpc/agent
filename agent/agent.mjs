@@ -31,6 +31,7 @@ import { claudeLimitUntil, limitHold } from "./limitwait.mjs";
 import { codexInstalled, readCodexRaw, codexSessions, codexSched, codexEvents, codexRemote, CODEX_ASK, codexQueueArgs, CODEX_APP_ID, CODEX_EXE_RE } from "./codex.mjs"; // Codex(윈도) 지켜보기(2026-11-26)
 import { createPhoneKeys, SIGNED_ACTIONS, SAFE_WHEN_REMOTE_OFF } from "./phonekeys.mjs";
 import { createChain } from "./chain.mjs";
+import { createRelayLoop, withTimeout, relayStale, restartAllowed, busyFlag } from "./relayloop.mjs";
 import { createDataKey, isTag } from "./datakey.mjs";
 import { createHealDays, evStableId } from "./healdays.mjs"; // 「살린 것」 날짜별 숫자 · 사건 고정 번호
 import { sealBody } from "./seal.mjs";
@@ -62,7 +63,7 @@ const LOG_PATH = path.join(DATA, "agent.log");
 // 밖에 적는 명령은 별칭으로, 웹 설치판이 있던 PC면 옛 작업·옛 프로그램만 치움(연결·기록 그대로) — 옛 판이 47800을 비우게 listen 전에
 const STORE = detectStore(HERE);
 if (STORE.store) { try { migrateFromWeb(DATA, { log }); } catch (e) { log("store: move from the web install failed", String(e).slice(0, 160)); } }
-const VERSION = "0.11.41"; // 0.11.41: 「살린 것」 — PC 사건 기록으로 날짜별 종류별 개수를 보내 서버 합계를 맞춤 · 사건마다 고정 번호(같은 사건을 두 번 세지 않게) · 0.11.40: 앱 안 대화 — PC의 Claude 로그인이 풀리면 오류 종류 login으로 알림 · 0.11.39: 앱 안 대화 — 질문마다 Claude를 새로 띄우고 같은 대화의 최근 몇 차례 글만 넘김(이 PC 안 chat/log에 7일) · 0.11.38: 앱 안 대화 — 긴 대화에서도 지금 고른 기간·답 모양을 차례마다 다시 알림 · 사건 기록 도구에 끝 시각·실제 종류 이름·잦은 기록 빼기·없는 종류면 있는 종류 안내 · 상태에 NeverDownPC 판 · 0.11.37: 앱 안 대화 — 폰이 이 PC를 보는 동안 2초마다 가벼운 확인으로 보낸 말을 바로 가져감 · 0.11.36: 앱 안 대화 — 목록 줄을 「주제: …」로 시작하고 줄마다 핵심 하나를 굵게 · 0.11.35: 앱 안 대화를 도우미 세션에서 이어 하기 — hb chat-log(이 PC가 만든 대화의 사람 말·답 글만 · 7일) · 조치 부탁은 「도우미에게 넘길 일」 표시 · 도구 한도로 덜 끝난 답 표시 · 0.11.34: 앱 안 대화 — 다음 질문을 그 답에 맞춘 2개(한 줄에 맞게)로 · 0.11.33: 앱 안 대화 — 다음 질문을 15자 안팎 짧은 물음 2~3개로 · 0.11.32: 앱 안 대화 — 웹 검색만 열기(페이지 열기 없음 · 검색어에 기록 속 이름 안 넣게 · 답 하나에 2번 · 몇 번 했는지와 사이트 이름을 답과 함께) · 0.11.31: 앱 안 대화 — 다음 질문을 그 답에 맞춘 3개로(빼먹지 않게) · 0.11.30: 앱 안 대화로 점검표 안내 — 설명서 도구가 항목별 하는 법 표도 읽음(항목 이름을 먼저 찾음) · 0.11.28: 앱 안 대화 — NeverDownPC 자신의 기록(업데이트·패스키·설정 바꿈)은 수상하다고 하지 않게 · 0.11.27: 앱 안 대화 — 읽는 기록 진행 알림(도구 이름만) · 설명서 찾기 도구(base_manual) · 답 모양 틀(결론·근거·할 수 있는 것·다음 질문) · 주제 필터 · 0.11.26:앱 안에서 PC와 이야기하기(기본 끔 — 읽기만 하는 Claude Code · 잠근 말·답) · hb sessions(세션·대화 시각) · 0.11.25: hb apps — 겹침 줄에서 같은 이름 프로그램(Claude 앱·Claude Code의 claude.exe)에 묶음 이름 · 0.11.24: 프로그램별 사용 기록(apphist.jsonl — 이 PC 안에만 30일 · 5분마다 묶음별 합계·많이 쓴 프로그램 · hb apps · 서버로 안 보냄) · 0.11.23: ChatGPT 대화 승인 방식이 일부만 보이던 것 — 긴 경로 모양(\?\C:)으로 적힌 기록 · 보관한 대화 · 아주 긴 차례도 읽음 · 0.11.22: 도우미 세션(지금 것·바뀌기 전 옛 것 — 첫 말이 도우미 표시)은 Remote Control 끊김(앱 다시 켜짐·메모리로 재움)으로 안 셈 · 0.11.21: 메모리가 모자라면 고른 종류 닫기(mem_close — 기본 끔 · 폰 서명 · 서버 스위치 shadow·live·off · 잘못 닫으면 그 종류 멈춤) · ChatGPT 대화가 남긴 프로그램 찾기(어느 AI 꼬리표 · 대화 작업 폴더) · 정리 목록 종류별 숫자 · 0.11.20: 주석·설명서 정리 · 파일 머리말 Apache-2.0(PC 프로그램 공개 — 코드 동작은 0.11.19와 같음) · 0.11.19: PC 다시 시작도 PC가 고정한 패스키로 직접 확인(직접 보낼 때·AI 요청 승인 때 · 모르는 패스키면 바로 한 번 다시 맞춤) · 0.11.18: 한도 뒤 세션 살리기(3일 넘은 한도 세션 · 한도 중 도우미 조치 기다림 · 풀리면 셈 비움 · 다시 켜짐 24시간 · 풀리기 ±30분 잠들지 않게 · attached면 끊김 아님) · Codex 승인 훅은 도구 종류만 · 사건에 대화 번호 없음 · 0.11.17: 기록이 조용한 미완료 차례를 멈춤 경고 대신 진행 중 안내로 표시 · 0.11.16: Codex PermissionRequest 즉시 감지·승인 알림·승인 대기 세션 표시 // 0.11.15: ChatGPT만 쓰는 PC 짝 맞추기 1단계 — 예약 작업 전에 깨우기가 ChatGPT 예약 작업도 · Claude 없는 PC엔 사용량 보기(Claude 설정 파일)를 켜지 않음 · 점검표 rc_server도 「해당 없음」 · 0.11.14: Claude 앱이 없는 PC는 claudeApp을 안 보내고 다시 켜지 않음 · 0.11.13: 「QR 한 번」 설치·연결 — 토큰 없이 설치한 PC는 화면에 연결 QR(127.0.0.1/adopt) · hb adopt · 0.11.12: 질문 단추(wrap_up ask)로 끝난 차례도 「대답 기다림」(앱이 completed로 적어도) · 0.11.11: Microsoft Store판 준비(스토어판이면 자체 업데이트 끔 · 별칭 · 웹 설치판에서 옮기기 · 지킴이 작업 · 첫 연결 — 웹 설치판엔 깨우기 작업이 NeverDownPC가 없으면 스스로 지워지는 것만) · 0.11.10: 강제로 닫기는 한 번 더 묻고(정중한 닫기 실패한 「남은 것」만 · --force · 닫기 직전 다시 확인) · 0.11.9: 메모리 정리 2단계(그림자 판단 · 보호 12가지 · hb waste-keep/skip · 정중한 닫기만 · 후회 · 안전 신호 개수) · 0.11.8: 알림 고치기(D1 대화 기록에만 적힌 줄 건너뛰기 · resumedBy · hb limit-stalled · claude_limit) · 0.11.7: 메모리 정리 · 수시 정리 · 끝난 세션 저절로 보관(claude_tidy — 기본 끔) · 정리 결과 tidy · 0.11.6: hb sent — 폴더 없는 프로그램 이름(codex.exe 등)은 경로 모양으로 세지 않고 따로 한 줄(2026-11-27 이 PC에서 확인) · 0.11.5: 방금 보낸 것 보기(hb sent — 마지막 소식 본문을 메모리에만, 127.0.0.1 /api/sent, 보안 값 가림 · 2026-11-27) · 0.11.4: VBScript 없이 띄우기 — 예약 작업 3개(에이전트·지킴이·깨우기)를 wscript + .vbs 대신 conhost --headless로, 옛 설치는 켤 때 install.ps1 -Migrate로 옮김(2026-11-27) · 0.11.3: 잠금 켠 PC — 예약 작업으로 돈 Claude 세션의 작업 id(sessions[].task)도 표식으로(2026-11-26 실제 저장소 확인) · 0.11.2: 윈도 보안 확인과 멈춤(winsec.ps1·winsec.mjs — 위협이면 원격 조치·새 폰 연결·저절로 살리기·도우미 넣기 멈춤, 2026-11-26) · 0.11.1: 서버도 못 읽게 2단계 — 이름 잠그기(seal.mjs · pref_seal_on/off · 표식 비밀도 감싸 넘김, 2026-11-26) · 0.11.0: 서버도 못 읽게 1단계 — 자료 열쇠(datakey.json · 자격 있는 폰에 감싸 넘기기 · 폰 지우면 새 판, 2026-11-26) · 0.10.27: 열쇠 복제 알아채기(이어 가는 값 chain.json — 2026-11-26) · 0.10.26: 도우미 스킬 머리글 model·effort · /homebase 직접 부름 알아채기(2026-11-26)n
+const VERSION = "0.11.42"; // 0.11.42: 서버로 소식 보내기가 조용히 멈추던 일 — 보내는 차례를 relayloop.mjs가 지킴(준비 중 예외·끝나지 않는 차례에도 다음 차례 · 2분 넘게 걸리면 풀고 새로 · 폰 열쇠 확인에 시간 한도) · 지킴이가 「대답은 하는데 서버 대답이 6분 넘게 없음」이면 인터넷 확인 뒤 에이전트를 다시 켬(하루 3번) · 0.11.41: 「살린 것」 — PC 사건 기록으로 날짜별 종류별 개수를 보내 서버 합계를 맞춤 · 사건마다 고정 번호(같은 사건을 두 번 세지 않게) · 0.11.40: 앱 안 대화 — PC의 Claude 로그인이 풀리면 오류 종류 login으로 알림 · 0.11.39: 앱 안 대화 — 질문마다 Claude를 새로 띄우고 같은 대화의 최근 몇 차례 글만 넘김(이 PC 안 chat/log에 7일) · 0.11.38: 앱 안 대화 — 긴 대화에서도 지금 고른 기간·답 모양을 차례마다 다시 알림 · 사건 기록 도구에 끝 시각·실제 종류 이름·잦은 기록 빼기·없는 종류면 있는 종류 안내 · 상태에 NeverDownPC 판 · 0.11.37: 앱 안 대화 — 폰이 이 PC를 보는 동안 2초마다 가벼운 확인으로 보낸 말을 바로 가져감 · 0.11.36: 앱 안 대화 — 목록 줄을 「주제: …」로 시작하고 줄마다 핵심 하나를 굵게 · 0.11.35: 앱 안 대화를 도우미 세션에서 이어 하기 — hb chat-log(이 PC가 만든 대화의 사람 말·답 글만 · 7일) · 조치 부탁은 「도우미에게 넘길 일」 표시 · 도구 한도로 덜 끝난 답 표시 · 0.11.34: 앱 안 대화 — 다음 질문을 그 답에 맞춘 2개(한 줄에 맞게)로 · 0.11.33: 앱 안 대화 — 다음 질문을 15자 안팎 짧은 물음 2~3개로 · 0.11.32: 앱 안 대화 — 웹 검색만 열기(페이지 열기 없음 · 검색어에 기록 속 이름 안 넣게 · 답 하나에 2번 · 몇 번 했는지와 사이트 이름을 답과 함께) · 0.11.31: 앱 안 대화 — 다음 질문을 그 답에 맞춘 3개로(빼먹지 않게) · 0.11.30: 앱 안 대화로 점검표 안내 — 설명서 도구가 항목별 하는 법 표도 읽음(항목 이름을 먼저 찾음) · 0.11.28: 앱 안 대화 — NeverDownPC 자신의 기록(업데이트·패스키·설정 바꿈)은 수상하다고 하지 않게 · 0.11.27: 앱 안 대화 — 읽는 기록 진행 알림(도구 이름만) · 설명서 찾기 도구(base_manual) · 답 모양 틀(결론·근거·할 수 있는 것·다음 질문) · 주제 필터 · 0.11.26:앱 안에서 PC와 이야기하기(기본 끔 — 읽기만 하는 Claude Code · 잠근 말·답) · hb sessions(세션·대화 시각) · 0.11.25: hb apps — 겹침 줄에서 같은 이름 프로그램(Claude 앱·Claude Code의 claude.exe)에 묶음 이름 · 0.11.24: 프로그램별 사용 기록(apphist.jsonl — 이 PC 안에만 30일 · 5분마다 묶음별 합계·많이 쓴 프로그램 · hb apps · 서버로 안 보냄) · 0.11.23: ChatGPT 대화 승인 방식이 일부만 보이던 것 — 긴 경로 모양(\?\C:)으로 적힌 기록 · 보관한 대화 · 아주 긴 차례도 읽음 · 0.11.22: 도우미 세션(지금 것·바뀌기 전 옛 것 — 첫 말이 도우미 표시)은 Remote Control 끊김(앱 다시 켜짐·메모리로 재움)으로 안 셈 · 0.11.21: 메모리가 모자라면 고른 종류 닫기(mem_close — 기본 끔 · 폰 서명 · 서버 스위치 shadow·live·off · 잘못 닫으면 그 종류 멈춤) · ChatGPT 대화가 남긴 프로그램 찾기(어느 AI 꼬리표 · 대화 작업 폴더) · 정리 목록 종류별 숫자 · 0.11.20: 주석·설명서 정리 · 파일 머리말 Apache-2.0(PC 프로그램 공개 — 코드 동작은 0.11.19와 같음) · 0.11.19: PC 다시 시작도 PC가 고정한 패스키로 직접 확인(직접 보낼 때·AI 요청 승인 때 · 모르는 패스키면 바로 한 번 다시 맞춤) · 0.11.18: 한도 뒤 세션 살리기(3일 넘은 한도 세션 · 한도 중 도우미 조치 기다림 · 풀리면 셈 비움 · 다시 켜짐 24시간 · 풀리기 ±30분 잠들지 않게 · attached면 끊김 아님) · Codex 승인 훅은 도구 종류만 · 사건에 대화 번호 없음 · 0.11.17: 기록이 조용한 미완료 차례를 멈춤 경고 대신 진행 중 안내로 표시 · 0.11.16: Codex PermissionRequest 즉시 감지·승인 알림·승인 대기 세션 표시 // 0.11.15: ChatGPT만 쓰는 PC 짝 맞추기 1단계 — 예약 작업 전에 깨우기가 ChatGPT 예약 작업도 · Claude 없는 PC엔 사용량 보기(Claude 설정 파일)를 켜지 않음 · 점검표 rc_server도 「해당 없음」 · 0.11.14: Claude 앱이 없는 PC는 claudeApp을 안 보내고 다시 켜지 않음 · 0.11.13: 「QR 한 번」 설치·연결 — 토큰 없이 설치한 PC는 화면에 연결 QR(127.0.0.1/adopt) · hb adopt · 0.11.12: 질문 단추(wrap_up ask)로 끝난 차례도 「대답 기다림」(앱이 completed로 적어도) · 0.11.11: Microsoft Store판 준비(스토어판이면 자체 업데이트 끔 · 별칭 · 웹 설치판에서 옮기기 · 지킴이 작업 · 첫 연결 — 웹 설치판엔 깨우기 작업이 NeverDownPC가 없으면 스스로 지워지는 것만) · 0.11.10: 강제로 닫기는 한 번 더 묻고(정중한 닫기 실패한 「남은 것」만 · --force · 닫기 직전 다시 확인) · 0.11.9: 메모리 정리 2단계(그림자 판단 · 보호 12가지 · hb waste-keep/skip · 정중한 닫기만 · 후회 · 안전 신호 개수) · 0.11.8: 알림 고치기(D1 대화 기록에만 적힌 줄 건너뛰기 · resumedBy · hb limit-stalled · claude_limit) · 0.11.7: 메모리 정리 · 수시 정리 · 끝난 세션 저절로 보관(claude_tidy — 기본 끔) · 정리 결과 tidy · 0.11.6: hb sent — 폴더 없는 프로그램 이름(codex.exe 등)은 경로 모양으로 세지 않고 따로 한 줄(2026-11-27 이 PC에서 확인) · 0.11.5: 방금 보낸 것 보기(hb sent — 마지막 소식 본문을 메모리에만, 127.0.0.1 /api/sent, 보안 값 가림 · 2026-11-27) · 0.11.4: VBScript 없이 띄우기 — 예약 작업 3개(에이전트·지킴이·깨우기)를 wscript + .vbs 대신 conhost --headless로, 옛 설치는 켤 때 install.ps1 -Migrate로 옮김(2026-11-27) · 0.11.3: 잠금 켠 PC — 예약 작업으로 돈 Claude 세션의 작업 id(sessions[].task)도 표식으로(2026-11-26 실제 저장소 확인) · 0.11.2: 윈도 보안 확인과 멈춤(winsec.ps1·winsec.mjs — 위협이면 원격 조치·새 폰 연결·저절로 살리기·도우미 넣기 멈춤, 2026-11-26) · 0.11.1: 서버도 못 읽게 2단계 — 이름 잠그기(seal.mjs · pref_seal_on/off · 표식 비밀도 감싸 넘김, 2026-11-26) · 0.11.0: 서버도 못 읽게 1단계 — 자료 열쇠(datakey.json · 자격 있는 폰에 감싸 넘기기 · 폰 지우면 새 판, 2026-11-26) · 0.10.27: 열쇠 복제 알아채기(이어 가는 값 chain.json — 2026-11-26) · 0.10.26: 도우미 스킬 머리글 model·effort · /homebase 직접 부름 알아채기(2026-11-26)n
 
 function log(...a) {
   const line = `${new Date().toISOString()} ${a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ")}\n`;
@@ -326,25 +327,25 @@ function accountAwake(stop = false) {
 const heldDays = () => Object.fromEntries(Object.keys(awakeDays).sort().slice(-35).map((k) => [k, Math.round(Number(awakeDays[k]) || 0)]));
 // ── 예약 작업 전에 PC 깨우기(기본 끔) ──
 // 켜면 「Homebase Wake」 작업 하나(사용자 범위)에 다음 예정 2분 전 시각들을 걸어 둠 · 끄면 지움 · 깨운 뒤엔 예정 시각 + 10분까지 잠들지 않게
-let lastSched = [], wakeSched = [], wakePlan = [], wakeKey = null, wakeBusy = false, wakeTimersState = null, wolState = null;
+let lastSched = [], wakeSched = [], wakePlan = [], wakeKey = null, wakeBusy = busyFlag("wakeBusy", 3 * 60e3, log), wakeTimersState = null, wolState = null;
 const wokeFor = new Map(); // 작업 id → 깨운 시각
 function schedHold(now = Date.now()) {
   if (config.wakeForSched !== true) return false;
   return wakeSched.some((s) => s.on && ((s.next && Date.parse(s.next) - now < 6 * 60e3 && Date.parse(s.next) > now - 60e3) || (s.last?.result === "due" && now - Date.parse(s.last.for) < 15 * 60e3)));
 }
 function syncWake(sched, force) {
-  if (wakeBusy) return;
+  if (wakeBusy.on) return;
   const on = config.wakeForSched === true;
   const plan = on ? wakeTimes(sched) : [];
   const key = on ? JSON.stringify(plan.map((p) => p.at)) : "off";
   if (key === wakeKey && !force) return;
-  wakeBusy = true;
+  wakeBusy.on = true;
   (on && plan.length ? registerWakeTask(plan, DATA, HERE, STORE.store ? aliasPath() : undefined) : removeWakeTask()).then((r) => {
-    wakeBusy = false;
+    wakeBusy.on = false;
     if (on && plan.length && !r.ok) { log("wake task failed", r.out.slice(0, 160)); wakeKey = null; return; }
     wakePlan = on ? plan : []; wakeKey = key;
     if (on) log("wake task", plan.length ? plan.map((p) => p.at.slice(11, 16)).join(",") : "none");
-  }).catch(() => { wakeBusy = false; });
+  }).catch(() => { wakeBusy.on = false; });
   if (on && wakeTimersState == null) readWakeTimers().then((v) => { wakeTimersState = v; });
 }
 // 깨울 시각이 지나면: 그때 대기 모드가 끝났는지(윈도 기록) 보고 「깨움」 사건 · 작업에 깨운 시각 붙이기
@@ -387,19 +388,19 @@ function updateAwake(sessions) {
 // ── Claude 사용량: 터미널 Claude Code의 /usage
 // 「Claude 사용량 보기」를 켰을 때만 · Claude가 일하는 동안(끝나고 10분까지) 10분마다, 쉬는 동안 1시간마다 — 쉴 땐 숫자가 안 바뀜.
 // AI가 불렸으면(ai) 하루 멈춤. 로그인 안 됨(login)이면 1시간마다만 다시 봄(그 사이 로그인하면 hb usage-login이 바로 부름).
-let lastClaudeWork = 0, cliUsageAt = 0, cliUsageBusy = false;
+let lastClaudeWork = 0, cliUsageAt = 0, cliUsageBusy = busyFlag("cliUsageBusy", 5 * 60e3, log);
 async function pollCliUsage(force = false) {
-  if (config.usageMeter !== true || cliUsageBusy) return;
+  if (config.usageMeter !== true || cliUsageBusy.on) return;
   const now = Date.now(), st = readCliState(DATA);
   const gap = st && st.why === "ai" ? 24 * 3600e3 : now - lastClaudeWork < 10 * 60e3 && !(st && st.why && st.why !== "run") ? 10 * 60e3 : 60 * 60e3;
   if (!force && now - cliUsageAt < gap) return;
-  cliUsageBusy = true; cliUsageAt = now;
+  cliUsageBusy.on = true; cliUsageAt = now;
   try {
     const r = await fetchCliUsage({ dataDir: DATA });
     if (r.why && r.why !== (st && st.why)) log("usage cli: " + r.why);
     if (force) setTimeout(() => { try { pushRelay(); } catch {} }, 500);
   } catch (e) { log("usage cli error", String(e).slice(0, 120)); }
-  cliUsageBusy = false;
+  cliUsageBusy.on = false;
 }
 // ── 「PC는 살았는데 세션은 죽음」: 내 세션(예약 실행 아님)이 하던 중 20분 넘게 조용하면 사건 하나(같은 멈춤엔 한 번)
 function noteStopped(sessions) {
@@ -749,6 +750,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && u.pathname === "/adopt/state") return send(res, 200, { state: STORE.store ? "store" : winsecThreat() ? "stop" : config.relay?.deviceToken ? "linked" : Date.now() > adopt.until || !adopt.s ? "idle" : "wait", gen: adopt.gen });
     if (req.method === "POST" && u.pathname === "/adopt/renew") { if (req.headers["x-ndpc"] !== "1") return send(res, 403, { error: "forbidden" }); if (adoptOn()) { adoptFresh(); adoptWatch(); } return send(res, 200, { ok: true }); } // 다른 사이트의 양식으로는 못 부름(머리글 필요)
     if (!authed(req)) return send(res, 401, { error: "unauthorized" });
+    if (req.method === "GET" && u.pathname === "/api/relay-stale") return send(res, 200, { stale: relayStale(relaySnap()) }); // 지킴이가 물음 — 에이전트는 대답하는데 서버 대답이 오래 없는지
+    if (req.method === "POST" && u.pathname === "/api/relay-restart") return send(res, 200, relayRestart());
+    if (req.method === "POST" && u.pathname === "/api/restart") return send(res, 200, manualRestart()); // hb restart // 지킴이가 인터넷이 되는 걸 확인한 뒤 — 에이전트가 다시 한 번 따져 보고 하루 3번까지
     if (req.method === "POST" && u.pathname === "/api/adopt") { if (!adoptOn()) return send(res, 200, { error: STORE.store ? "store" : winsecThreat() ? "winsec_threat" : "linked" }); adoptFresh(); adoptWatch(); return send(res, 200, { ok: true, opened: adoptOpenPage() }); } // hb adopt — QR 페이지 다시 열기
     if (req.method === "GET" && u.pathname === "/api/status") return send(res, 200, summary());
     if (req.method === "POST" && u.pathname === "/api/pref") {
@@ -890,7 +894,7 @@ function cmdReport(id, state, message) {
   setTimeout(pushRelay, 2000); // 결과는 30초를 기다리지 않고 바로
 }
 // ── 앱 안에서 PC와 이야기하기: 잠긴 말 하나 → 확인·풀기 → 읽기만 하는 Claude Code → 잠근 답 ──
-let chatBusy = false;
+let chatBusy = busyFlag("chatBusy", 6 * 60e3, log);
 const chatConvs = convStore(chatDir(DATA)), chatDay = dayCounter(chatDir(DATA));
 async function chatAnswer(cid, body, what = "answer") {
   if (!config.relay?.url || !config.relay.deviceToken) return;
@@ -911,7 +915,7 @@ async function handleChat(m) {
   chatSeen.add(cid); if (chatSeen.size > 100) chatSeen.delete(chatSeen.values().next().value);
   if (config.chat !== true) return chatAnswer(cid, { err: "off" });
   if (winsecThreat()) return chatAnswer(cid, { err: "winsec" });
-  if (chatBusy) return chatAnswer(cid, { err: "busy" });
+  if (chatBusy.on) return chatAnswer(cid, { err: "busy" });
   const v = await phoneKeys.verifyChat(dev, m);
   if (!v.ok) { log("chat refused", v.why); return chatAnswer(cid, { err: "sig" }); }
   let q = null;
@@ -920,10 +924,10 @@ async function handleChat(m) {
   const exe = findClaudeExe();
   if (!exe) return chatAnswer(cid, { err: "noclaude" });
   if (!chatDay.take()) return chatAnswer(cid, { err: "day" });
-  chatBusy = true;
+  chatBusy.on = true;
   log("chat start", v.phone, q.deep ? "opus" : "sonnet"); // 말 글자는 기록에 안 남김
   runChat({ exe, dataDir: DATA, nodeExe: process.execPath, mcpScript: path.join(HERE, "chat-mcp.mjs"), q, convs: chatConvs, onRead: chatProgress(cid) }, (r) => {
-    chatBusy = false;
+    chatBusy.on = false;
     log("chat done", r.err || "ok", r.ms ? Math.round(r.ms / 1000) + "s" : "");
     if (r.err) return chatAnswer(cid, { err: r.err, ...(r.resetAt ? { resetAt: r.resetAt } : {}) });
     const box = dataKey.sealText(chatAad(dev, cid, "a"), JSON.stringify({ t: r.answer, conv: q.conv, read: r.read, ms: r.ms, web: r.web || 0, src: r.src || [], cut: !!r.cut }));
@@ -940,7 +944,7 @@ function chatWatch() {
   const stop = () => { chatWatchOn = false; };
   const tick = async () => {
     if (config.chat !== true || relayCloned || !config.relay?.url || !config.relay.deviceToken) return stop();
-    if (!chatBusy) {
+    if (!chatBusy.on) {
       try {
         const r = await fetch(config.relay.url.replace(/\/$/, "") + "/v1/chat/next", { headers: { authorization: `Bearer ${config.relay.deviceToken}` }, signal: AbortSignal.timeout(10_000) });
         if (!r.ok) throw new Error("http " + r.status);
@@ -1164,12 +1168,15 @@ function relaySession(s0, names) {
   return names && title ? { ...s, title } : s;
 }
 let lastRollPush = 0;
-let pushing = false, pushAgain = false, relayCloned = false; // relayCloned: 서버가 「이 연결 열쇠가 다른 곳에서도 쓰였다」고 멈춘 상태(10분마다만 다시 물어봄)
+let relayCloned = false; // relayCloned: 서버가 「이 연결 열쇠가 다른 곳에서도 쓰였다」고 멈춘 상태(10분마다만 다시 물어봄)
 // 소식 간격(⑤ 비용 줄이기 2026-11-23): 서버가 알려 준 초를 따름 — 폰 앱이 이 PC를 보고 있거나 주고받을 일이 있으면 15초, 아니면 60초. 옛 서버·실패면 30초
-let relayNextS = 30, relayTimer = null;
-function scheduleRelay(sec) { clearTimeout(relayTimer); relayTimer = setTimeout(() => { pushRelay().catch(() => {}); }, Math.max(3, Math.min(120, Number(sec) || 30)) * 1000); } // 최소 3초 — 서버가 명령을 넘긴 소식에만 3초라고 함(O① 2026-11-27, 예전 최소 10초)
+let relayNextS = 30, relayHeardAt = null; // relayHeardAt: 서버가 마지막으로 대답한 시각(오류 대답 포함) — 지킴이가 「대답이 아예 없음」을 가를 때
+// 보내는 차례는 relayloop.mjs가 지킴 — 준비 중 예외·끝나지 않는 차례에도 다음 차례를 잡고, 2분 넘게 걸려 있으면 풀고 새로
+const relayLoop = createRelayLoop({ run: runRelay, log });
+function pushRelay() { return relayLoop.push(); }
+function scheduleRelay(sec) { relayLoop.schedule(sec); } // 3~120초 — 서버가 명령을 넘긴 소식에만 3초라고 함
 // 곧바로 한 번 보내기 — 보내는 중이면 끝난 뒤 한 번 더
-function pushSoon() { if (pushing) pushAgain = true; else pushRelay().catch(() => {}); }
+function pushSoon() { relayLoop.soon(); }
 // 잠금을 켠 PC는 이름을 표식으로 바꾸고 처음 보내는 표식만 상자를 같이(seal.mjs) — 꺼져 있으면 그대로
 let namesResetAt = 0, sealSent = null;
 function sealedJson(obj, onSent) {
@@ -1182,30 +1189,32 @@ function sealedJson(obj, onSent) {
 // 방금 보낸 것 보기(hb sent): 실제로 나가는 글자를 그대로 메모리에만(파일·기록에 안 씀) — 127.0.0.1 /api/sent
 const lastSent = createSentStore();
 function sentBody(s) { lastSent.record(s); return s; }
-async function pushRelay() {
-  if (pushing) return; // 보내는 중인 쪽이 끝나면 다음 차례를 잡음
-  if (!config.relay.url || !config.relay.deviceToken) { scheduleRelay(30); return; }
-  pushing = true;
-  const batch = newSinceRelay.splice(0, 200);
-  const results = cmdResults.splice(0, 20);
-  const keyRes = keyResults.splice(0, 20);
-  const sentChecks = checksDirty;
-  const sentSpecs = specsDirty;
-  const sentHeal = healDirty;
-  const sentRamTop = ramTopNew.splice(0, 20);
-  // 1분 묶음은 5분에 한 번만 실어 보냄(중계 서버 쓰기 횟수 아끼기)
-  const sendRoll = Date.now() - lastRollPush >= 300_000;
-  const roll = sendRoll ? rollup.takeForRelay() : [];
-  const chainPair = chain.forBeat(); // 열쇠 복제 알아채기 — 이어 가는 값(먼저 파일에 적고 나서 보냄)
-  const dkRes = dkeyResults.splice(0, 20), dkWraps = dkeyWrapsDue();
-  if (Date.now() - namesResetAt > 6 * 3600e3) { namesResetAt = Date.now(); dataKey.resetSent(); } // 이름 상자는 6시간마다 다시 올림(서버가 오래된 것부터 지웠을 수 있어서)
+// 한 번 보내기 — 다음 차례까지의 초를 돌려줌(차례 잡기는 relayLoop가). 준비도 try 안에서 — 어디서 예외가 나도 꺼낸 것을 되돌려 놓음
+async function runRelay() {
+  if (!config.relay.url || !config.relay.deviceToken) return 30;
+  let batch = [], results = [], keyRes = [], sentRamTop = [], roll = [], dkRes = [], dkWraps = [];
+  let sentChecks = false, sentSpecs = false, sentHeal = false, sendRoll = false, chainPair = null;
   try {
+    batch = newSinceRelay.splice(0, 200);
+    results = cmdResults.splice(0, 20);
+    keyRes = keyResults.splice(0, 20);
+    sentChecks = checksDirty;
+    sentSpecs = specsDirty;
+    sentHeal = healDirty;
+    sentRamTop = ramTopNew.splice(0, 20);
+    // 1분 묶음은 5분에 한 번만 실어 보냄(중계 서버 쓰기 횟수 아끼기)
+    sendRoll = Date.now() - lastRollPush >= 300_000;
+    roll = sendRoll ? rollup.takeForRelay() : [];
+    chainPair = chain.forBeat(); // 열쇠 복제 알아채기 — 이어 가는 값(먼저 파일에 적고 나서 보냄)
+    dkRes = dkeyResults.splice(0, 20); dkWraps = dkeyWrapsDue();
+    if (Date.now() - namesResetAt > 6 * 3600e3) { namesResetAt = Date.now(); dataKey.resetSent(); } // 이름 상자는 6시간마다 다시 올림(서버가 오래된 것부터 지웠을 수 있어서)
     const r = await fetch(config.relay.url.replace(/\/$/, "") + "/v1/heartbeat", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${config.relay.deviceToken}` },
       body: sentBody(sealedJson({ ...(wolState ? { wol: wolState } : {}), ...(chainPair ? { chain: chainPair } : {}), status: summary(), agents: agentsState, events: batch.map(relayEvent), ...(sentHeal ? { heal: healDays.forRelay() } : {}), rollup: roll, cmdResults: results, keyResults: keyRes.length ? keyRes : undefined, ...(dkRes.length ? { dkeyResults: dkRes } : {}), ...(dkWraps.length ? { dkeyWraps: dkWraps } : {}), phoneKeys: phoneKeys.list().map((p) => p.id), phoneKeyFps: phoneKeys.fps(), checks: checksDirty ? lastChecks : undefined, specs: sentSpecs ? lastSpecs : undefined, ramTop: sentRamTop.length ? sentRamTop : undefined }, (n) => { sealSent = n; })),
       signal: AbortSignal.timeout(15_000),
     });
+    relayHeardAt = new Date().toISOString(); // 대답은 왔음(오류여도) — 인터넷·서버 길은 살아 있음
     if (r.status === 409) { const jx = await r.json().catch(() => ({})); if (jx.error === "device_cloned") { if (!relayCloned) log("relay: this PC's connection key was used somewhere else - the relay paused this PC (remove it in the app and install again)"); relayCloned = true; throw new Error("device_cloned"); } }
     if (!r.ok) throw new Error("http " + r.status);
     relayCloned = false;
@@ -1221,9 +1230,9 @@ async function pushRelay() {
     if (j.dkey === "ok") for (const w of dkWraps) dataKey.markWrapped(w);
     if (sealSent && j.names === "ok") dataKey.markSent(sealSent); // 서버가 맡은 이름 상자는 다음부터 안 실음 // 서버가 맡았다고 한 것만 「감싸 줌」으로
     const regs = winsecThreat() ? [] : Array.isArray(j.keyRegs) ? j.keyRegs.slice(0, 10) : []; // 위협이 있으면 새 폰 열쇠를 받지 않음(서버가 15분 동안 들고 있음)
-    for (const reg of regs) keyResults.push({ id: reg.id, ok: await phoneKeys.register(reg, config.relay?.deviceId) });
+    for (const reg of regs) keyResults.push({ id: reg.id, ok: await withTimeout(phoneKeys.register(reg, config.relay?.deviceId), 10_000, "key check slow").catch((e) => { log("relay: phone key check", String(e.message || e).slice(0, 80)); return false; }) });
     if (Array.isArray(j.keyRevokes) && j.keyRevokes.length) { const gone = j.keyRevokes.map(String); if (phoneKeys.revoke(gone) > 0) { dataKey.forget(gone); dataKey.rotate(); } } // 폰을 지우면 자료 열쇠 새 판 — 남은 폰에만 다시 감쌈
-    for (const r of winsecThreat() ? [] : Array.isArray(j.dkeyRegs) ? j.dkeyRegs.slice(0, 10) : []) { const v = await phoneKeys.dataReg(config.relay?.deviceId, r); dkeyResults.push({ id: String(r?.id || "").slice(0, 12), ok: !!v.ok, ...(v.why ? { why: v.why } : {}) }); }
+    for (const r of winsecThreat() ? [] : Array.isArray(j.dkeyRegs) ? j.dkeyRegs.slice(0, 10) : []) { const v = await withTimeout(phoneKeys.dataReg(config.relay?.deviceId, r), 10_000, "data key check slow").catch((e) => { log("relay: data key check", String(e.message || e).slice(0, 80)); return null; }); if (!v) continue; dkeyResults.push({ id: String(r?.id || "").slice(0, 12), ok: !!v.ok, ...(v.why ? { why: v.why } : {}) }); }
     if (dkeyResults.length || (j.dkey === "ok" && dkeyWrapsDue(true))) setTimeout(pushRelay, 2000); // 옛 서버(dkey 모름)면 다시 보내지 않음
     if (regs.length || (Array.isArray(j.keyRevokes) && j.keyRevokes.length)) doChecks();
     for (const c of Array.isArray(j.commands) ? j.commands : []) runCommand(c);
@@ -1231,6 +1240,7 @@ async function pushRelay() {
     if (j.chatWatch === true) chatWatch(); // 폰이 보는 중 — 2초마다 가벼운 확인
     if (keyResults.length) setTimeout(pushRelay, 2000);
     maybeRotate();
+    return relayNextS;
   } catch (e) {
     if (roll.length) rollup.putBackForRelay(roll);
     cmdResults.unshift(...results);
@@ -1241,10 +1251,7 @@ async function pushRelay() {
     if (newSinceRelay.length > 1000) newSinceRelay.splice(0, newSinceRelay.length - 1000);
     if (!relayCloned) log("relay push failed", String(e.message || e).slice(0, 120));
     relayNextS = relayCloned ? 600 : 30;
-  } finally {
-    pushing = false;
-    scheduleRelay(relayNextS);
-    if (pushAgain) { pushAgain = false; setTimeout(() => { pushRelay().catch(() => {}); }, 500); }
+    return relayNextS;
   }
 }
 // ── 폰 열쇠·연결 코드·기기 토큰 교체 ──
@@ -1261,13 +1268,13 @@ function dkeyWrapsDue(peek = false) {
   return due.slice(0, 10).map((p) => dataKey.wrapFor(dev, p.id, p.dpub)).filter(Boolean);
 }
 // ── 윈도 보안 확인(2026-11-26): winsec.ps1(숫자·참거짓·시각만) → 상태 하나 · 바뀔 때만 사건 ──
-let winsecNow = loadWinsec(DATA), winsecBusy = false;
+let winsecNow = loadWinsec(DATA), winsecBusy = busyFlag("winsecBusy", 3 * 60e3, log);
 function winsecThreat() { return !!winsecNow && winsecNow.s === "threat"; }
 function readWinsec() {
-  if (winsecBusy || process.platform !== "win32") return;
-  winsecBusy = true;
+  if (winsecBusy.on || process.platform !== "win32") return;
+  winsecBusy.on = true;
   execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(HERE, "winsec.ps1")], { windowsHide: true, timeout: 60_000 }, (err, out) => {
-    winsecBusy = false;
+    winsecBusy.on = false;
     let raw = null; try { raw = JSON.parse(String(out || "").trim()); } catch {}
     const prev = winsecNow, r = winsecStep(prev, err ? null : raw);
     winsecNow = r.state; saveWinsec(DATA, winsecNow);
@@ -1384,7 +1391,7 @@ async function requestAction(action, reason) {
 }
 
 // ── 내 PC 사양(하루 한 번) · RAM이 80% 넘을 때 무엇이 많이 썼나(10분에 한 번까지) ──
-let lastSpecs = null, specsDirty = false, lastRamTopAt = 0, ramTopBusy = false;
+let lastSpecs = null, specsDirty = false, lastRamTopAt = 0, ramTopBusy = busyFlag("ramTopBusy", 3 * 60e3, log);
 const ramTopNew = [];
 const RAMTOP_PATH = path.join(DATA, "ramtop.jsonl");
 function runPsJson(file) {
@@ -1419,10 +1426,10 @@ function readSsd() { try { const st = fs.statSync(SSD_PATH); ssdMtime = st.mtime
 async function readSpecs() { const sp = await runPsJson("specs.ps1"); if (sp) { lastSpecs = { at: new Date().toISOString(), ...sp, ssd: readSsd() }; specsDirty = true; } }
 
 function maybeRamTop(o) {
-  if (ramTopBusy || o.memAvailMb == null || !o.memTotalMb) return;
+  if (ramTopBusy.on || o.memAvailMb == null || !o.memTotalMb) return;
   const used = o.memTotalMb - o.memAvailMb;
   if (used < o.memTotalMb * 0.8 || Date.now() - lastRamTopAt < 10 * 60e3) return;
-  ramTopBusy = true; lastRamTopAt = Date.now();
+  ramTopBusy.on = true; lastRamTopAt = Date.now();
   runPsJson("ramtop.ps1").then((g) => {
     if (!g) return;
     const snap = { t: new Date().toISOString(), usedMb: used, totalMb: o.memTotalMb, groups: (Array.isArray(g) ? g : [g]).slice(0, 10) };
@@ -1430,7 +1437,7 @@ function maybeRamTop(o) {
     lastRamSnap = snap;
     if (ramTopNew.length > 50) ramTopNew.shift();
     try { fs.appendFileSync(RAMTOP_PATH, JSON.stringify(snap) + "\n"); } catch {}
-  }).finally(() => { ramTopBusy = false; });
+  }).finally(() => { ramTopBusy.on = false; });
 }
 
 // ── 로컬 AI 서버 확인(Ollama · LM Studio) ──
@@ -1443,7 +1450,7 @@ const CODEX_RC_MEM = path.join(DATA, "codex-rc.json"); // 폰 연결 끊김을 �
 let codexRcMem = (() => { try { return JSON.parse(fs.readFileSync(CODEX_RC_MEM, "utf8")); } catch { return {}; } })();
 let codexNow = null, codexMem = (() => { try { return JSON.parse(fs.readFileSync(CODEX_MEM, "utf8")); } catch { return {}; } })();
 let codexHelperThread = null, codexCli = null; // Codex 도우미 대화 번호·codex.exe 자리(PC 안에서만)
-let codexRunning = null, codexStartedAt = null, codexOffSince = null, codexOffStreak = 0, codexPrevSess = null, codexReadAt = 0, codexBusy = false;
+let codexRunning = null, codexStartedAt = null, codexOffSince = null, codexOffStreak = 0, codexPrevSess = null, codexReadAt = 0, codexBusy = busyFlag("codexBusy", 3 * 60e3, log);
 // Codex 앱 켜기(kill: 켜져 있으면 먼저 닫음) → 20초 뒤 켜졌는지 확인해 done(true|false)
 function codexRelaunch(kill, done) {
   const start = () => {
@@ -1481,7 +1488,7 @@ function autoRun(act, enabled, needIdle, doIt, after) {
 }
 let cxAuto = { tries: 0, at: 0 }, cxRcTried = null;
 // ── 도우미 세션에 부탁 넣기 — 할 일은 auto-pending.json에, 메시지는 「hb auto-pending을 보라」 한 줄만 ──
-let claudeExe = null, claudeExeAt = 0, peerBusy = false;
+let claudeExe = null, claudeExeAt = 0, peerBusy = busyFlag("peerBusy", 5 * 60e3, log);
 function helperDeliver(cb) {
   if (winsecThreat()) return cb(false, WS_STOP_MSG); // 위협이 있으면 도우미에 부탁 넣기도 멈춤
   if (!claudeExe || Date.now() - claudeExeAt > 3600e3) { claudeExe = findClaudeExe(); claudeExeAt = Date.now(); }
@@ -1489,10 +1496,10 @@ function helperDeliver(cb) {
   try { helperLink(); } catch {}
   if (!helperLocal) return cb(false, "도우미 세션이 없어요");
   const name = liveSessionName(helperLocal); // 꺼져 있으면(정전·앱 다시 켜짐 뒤) 이름이 없음 → 세션 번호로 보내 깨움(전수조사)
-  if (peerBusy) return setTimeout(() => helperDeliver(cb), 20_000);
-  peerBusy = true;
+  if (peerBusy.on) return setTimeout(() => helperDeliver(cb), 20_000);
+  peerBusy.on = true;
   sendToSession({ exe: claudeExe, ...(name ? { name } : { id: helperLocal }), text: WAKE[pcLang] || WAKE.en, dataDir: DATA }, (ok, out) => {
-    peerBusy = false;
+    peerBusy.on = false;
     log("peer → helper" + (name ? "" : " (asleep, woke by id)") + " " + (ok ? "sent" : "failed: " + String(out).replace(/\s+/g, " ").slice(0, 100)));
     cb(ok, ok ? "" : name ? "도우미에게 보내지 못했어요" : "꺼진 도우미 세션을 깨우지 못했어요");
   });
@@ -1579,11 +1586,11 @@ function noteCodexApp(list, err) {
     }
   }
   if (running) codexRunning = true; else if (codexRunning === null) codexRunning = false;
-  if (Date.now() - codexReadAt < 55_000 || codexBusy) { if (codexNow) Object.assign(codexNow, { running, startedAt: running ? codexStartedAt : null, offSince: running ? null : codexOffSince && new Date(codexOffSince).toISOString() }); return; }
-  codexBusy = true; codexReadAt = Date.now();
+  if (Date.now() - codexReadAt < 55_000 || codexBusy.on) { if (codexNow) Object.assign(codexNow, { running, startedAt: running ? codexStartedAt : null, offSince: running ? null : codexOffSince && new Date(codexOffSince).toISOString() }); return; }
+  codexBusy.on = true; codexReadAt = Date.now();
   syncCodexSkill(); syncCodexApprovalHook();
   readCodexRaw(config.showNames === true, (e, raw) => {
-    codexBusy = false;
+    codexBusy.on = false;
     if (e) { log("codex read", String(e).slice(0, 160)); return; }
     codexLastWrite = new Map((raw.threads || []).filter((t) => t && t.id && Number.isFinite(t.lastWrite)).map((t) => [String(t.id), Number(t.lastWrite)]));
     const sessions = codexSessions(raw, running, Date.now(), config.showNames === true);
@@ -1999,7 +2006,7 @@ function shadowCount(r) { // 그림자: 새 규칙이 「남은 것」이라 했
 // 닫기: 고른 묶음의 「번호|시작 시각」이 그대로일 때만 · 정중한 닫기 → 안 닫히면 다시 확인하고 그 나무만 강제로 · 닫은 것은 30분 지켜봄(같은 것이 다시 켜지면 그 종류 멈춤)
 const CX_LEFT_ON = true; // ChatGPT 대화가 남긴 것도 찾기
 let cxWaste = { dirs: [], busyDirs: [], busy: true, at: 0 }; // ChatGPT 대화의 작업 폴더(소문자 전체 경로 — PC 안에서만) · 지금 일하는 대화가 있나
-let mcLow = {}, mcLowMins = 0, mcBusy = false;
+let mcLow = {}, mcLowMins = 0, mcBusy = busyFlag("mcBusy", 10 * 60e3, log);
 const mcWatch = [], mcShadowSeen = new Map();
 let memCloseMode = MC_MODES.includes(config.memCloseMode) ? config.memCloseMode : "shadow";
 function mcEvent(d) { const e = { src: "homebase", t: new Date().toISOString(), kind: "auto_done", id: "auto:mem_close@" + new Date().toISOString().slice(0, 16) + ":" + d.r + (d.k ? ":" + d.k : ""), detail: { a: "mem_close", ...d } }; if (addEvent(e)) { newSinceRelay.push(e); pushSoon(); } }
@@ -2010,28 +2017,28 @@ function memCloseTick(r) {
     wstat("mcr"); mcEvent({ r: "stop", why: "regret", k }); log("memclose regret " + k);
   }
   const gate = mcGate(mcPrefs(config), memCloseMode, mcLowMins);
-  if ((gate !== "shadow" && gate !== "live") || mcBusy || winsecThreat()) return;
+  if ((gate !== "shadow" && gate !== "live") || mcBusy.on || winsecThreat()) return;
   if (config.memClose?.lastAt && now - config.memClose.lastAt < 30 * 60e3) return; // 한 번 한 뒤 30분은 쉼
   const { pick, skip } = mcPick(r.groups || [], P, wasteMarks());
   if (!pick.length) { log("memclose: low " + mcLowMins + "min · nothing to close " + JSON.stringify(skip)); return; }
-  mcBusy = true;
+  mcBusy.on = true;
   idleMs((ms) => { // 사람이 최근 5분 안에 PC를 썼거나 못 읽으면 안 함(프로그램을 닫는 일이라 모르면 하지 않음)
-    if (ms == null || userBusy(ms)) { mcBusy = false; log("memclose: someone may be using the PC, later"); return; }
+    if (ms == null || userBusy(ms)) { mcBusy.on = false; log("memclose: someone may be using the PC, later"); return; }
     if (gate === "shadow") { // 닫았을 것만 셈(같은 실행은 하루 한 번) — PC 기록에도 종류·크기만
       const day = localDay(); let n = 0;
       for (const g of pick) { const k = day + g.key; if (!mcShadowSeen.has(k)) { mcShadowSeen.set(k, 1); n++; } }
       while (mcShadowSeen.size > 500) mcShadowSeen.delete(mcShadowSeen.keys().next().value);
       if (n) { wstat("mcs", n); wasteLog(pick.map((g) => ({ choice: "mc_shadow", kind: g.kind, ai: g.ai, ramMb: g.ramMb, label2: g.label2 }))); log("memclose shadow " + n); }
-      config.memClose = { ...(config.memClose || {}), lastAt: now }; saveConfig(); mcBusy = false; return;
+      config.memClose = { ...(config.memClose || {}), lastAt: now }; saveConfig(); mcBusy.on = false; return;
     }
     liveKeys(pick.flatMap((g) => g.pids || [])).then((live) => { // 그사이 바뀐 묶음은 빼고, 남은 게 없으면 시도로 세지 않음
       const ok = pick.filter((g) => mcSame(live, g));
-      if (!ok.length) { mcBusy = false; log("memclose: picked programs changed, skip"); return; }
+      if (!ok.length) { mcBusy.on = false; log("memclose: picked programs changed, skip"); return; }
       autoRun("mem_close", P.on, false, (done) => {
         config.memClose = { ...(config.memClose || {}), lastAt: Date.now() }; saveConfig();
         mcCloseNow(ok).then((res) => { mcLow.since = null; done(res.n > 0, { n: res.n, ramMb: res.ramMb }); }, () => done(false));
-      }, () => { mcBusy = false; });
-    }, () => { mcBusy = false; });
+      }, () => { mcBusy.on = false; });
+    }, () => { mcBusy.on = false; });
   });
 }
 const mcSame = (live, g) => live.has(g.rootKey) && (g.keys || []).every((k) => live.has(k)); // 닫기 직전: 번호|시작 시각이 그대로(번호 재사용 막기)
@@ -2062,10 +2069,12 @@ function wasteResult(kind, result) {
 }
 
 // ── PC 점검표 ─────────────────────────────────────
-let lastChecks = null, checksDirty = false, lastRelayOkAt = null, lastHookAt = null, lastAppStart = null, checking = null;
+let lastChecks = null, checksDirty = false, lastRelayOkAt = null, lastHookAt = null, lastAppStart = null, checking = null, checkingAt = 0;
 function doChecks() {
-  if (checking) return checking;
-  checking = runChecks({ storeStartup: STORE.store ? readStartupState(STORE.pfn) : undefined, codex: codexCheckCtx(), dataDir: DATA, heal: config.heal.relaunchClaudeApp, rcEnabled: !!config.rcServer.enabled, rcServer: rcServers ? rcServers.status() : null, lastHookAt, lastRelayOkAt, keepAwake: config.keepAwake !== false })
+  if (checking && Date.now() - checkingAt < 5 * 60e3) return checking;
+  if (checking) log("checks: stuck 5 min - starting over");
+  checkingAt = Date.now();
+  const mine = checking = runChecks({ storeStartup: STORE.store ? readStartupState(STORE.pfn) : undefined, codex: codexCheckCtx(), dataDir: DATA, heal: config.heal.relaunchClaudeApp, rcEnabled: !!config.rcServer.enabled, rcServer: rcServers ? rcServers.status() : null, lastHookAt, lastRelayOkAt, keepAwake: config.keepAwake !== false })
     .then((c) => {
       const prev = lastChecks; lastChecks = c; checksDirty = true; writeLocalSnap();
       const nb = prev && prev.items ? newlyBad(prev.items, c.items) : [];
@@ -2073,14 +2082,53 @@ function doChecks() {
         const text = CODEX_ASK.codex_ask_checks[pcLang] || CODEX_ASK.codex_ask_checks.en;
         autoRun("codex_checks", autoPrefs(config).codexChecks, false, (done) => execFile(codexCli, codexQueueArgs(codexHelperThread, text), { cwd: os.homedir(), windowsHide: true, timeout: 30_000 }, (err) => { if (err) log("codex queue", String(err.message || err).slice(0, 120)); done(!err); }));
       }
-    }).catch((e) => log("checks", String(e).slice(0, 120))).finally(() => { checking = null; });
+    }).catch((e) => log("checks", String(e).slice(0, 120))).finally(() => { if (checking === mine) checking = null; });
   return checking;
 }
 
 // PC 안 연결(127.0.0.1)이 막힌 곳(Codex 샌드박스 등)에서도 hb status·checks가 읽게 — 같은 PC 안 파일에만(밖으로 안 보냄)
+// 서버로 소식 보내기 상태(지킴이·hb가 봄 — 시각과 참/거짓만): 켜진 시각 · 마지막 성공 · 서버가 마지막으로 대답한 시각 · 다시 켜도 소용없는 상태(연결 전·열쇠 복제로 멈춤)
+const AGENT_STARTED = new Date().toISOString();
+function relaySnap() { return { at: new Date().toISOString(), version: VERSION, pid: process.pid, startedAt: AGENT_STARTED, relayOkAt: lastRelayOkAt, relayHeardAt, relayHold: relayCloned || !(config.relay?.url && config.relay?.deviceToken) }; }
+// 에이전트는 살아 있는데 서버로 소식을 못 보내는 채 멈춘 때 — 지킴이가 인터넷이 되는 걸 확인하고 부르면 스스로 다시 켬
+function relayRestart() {
+  const snap = relaySnap();
+  if (!relayStale(snap)) return { restarting: false, why: "fresh" };
+  const f = path.join(DATA, "relay-restart.json");
+  let rec = null; try { rec = JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
+  const a = restartAllowed(rec);
+  if (!a.ok) return { restarting: false, why: "limit" };
+  try { fs.writeFileSync(f, JSON.stringify(a.rec)); } catch {}
+  const mins = Math.round((Date.now() - Date.parse(relayHeardAt || AGENT_STARTED)) / 60e3);
+  log("relay: no answer from the server for " + mins + " min while the internet works - restarting (watchdog, " + a.rec.n + " today)");
+  restartSelf("relay");
+  return { restarting: true };
+}
+// 스스로 정리하고 끝낸 뒤 다시 켜기(강제 종료 없이) — 웹 설치판: 「Homebase Agent」 예약 작업을 먼저 부르고 끝냄(새 판이 자리가 빌 때까지 기다림) · 스토어판: 실행기가 10초 뒤 다시 띄움
+function restartSelf(why) {
+  setTimeout(() => {
+    try { writeLocalSnap(); } catch {}
+    if (STORE.store) { process.exit(75); return; }
+    const r = spawnSync("schtasks.exe", ["/run", "/tn", "Homebase Agent"], { encoding: "utf8", windowsHide: true, timeout: 15_000 });
+    log("restart (" + why + "): schtasks /run", r.status === 0 ? "ok" : "failed " + String(r.stderr || r.stdout).slice(0, 120));
+    server.close();
+    setTimeout(() => process.exit(0), 500);
+  }, 500);
+}
+// hb restart — 사람·도우미가 부르는 다시 켜기(하루 6번)
+function manualRestart() {
+  const f = path.join(DATA, "agent-restart.json");
+  let rec = null; try { rec = JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
+  const a = restartAllowed(rec, Date.now(), 6);
+  if (!a.ok) return { restarting: false, why: "limit" };
+  try { fs.writeFileSync(f, JSON.stringify(a.rec)); } catch {}
+  log("restart asked (hb restart, " + a.rec.n + " today)");
+  restartSelf("hb");
+  return { restarting: true };
+}
 function writeLocalSnap() {
   try {
-    fs.writeFileSync(path.join(DATA, "alive.json"), JSON.stringify({ at: new Date().toISOString(), version: VERSION }));
+    fs.writeFileSync(path.join(DATA, "alive.json"), JSON.stringify(relaySnap()));
     if (lastChecks) {
       const ul = usageLoginCheck(config.usageMeter === true, readCliState(DATA));
       fs.writeFileSync(path.join(DATA, "checks-last.json"), JSON.stringify(ul && lastChecks.at ? { ...lastChecks, items: [...(lastChecks.items || []), ul] } : lastChecks));
@@ -2166,6 +2214,7 @@ setTimeout(() => pollCliUsage(true), 90_000); // Claude 사용량 — 켜고 1�
 setInterval(() => pollCliUsage(false), 60_000);
 setInterval(watchSessions, 10_000);
 setInterval(pollCodexApprovalInbox, 1_000); // Codex가 실제 승인을 요청하는 순간 감지 — 명령 내용은 기록하지 않음
+setInterval(() => relayLoop.tick(), 30_000); // 걸린 차례 풀기·잃은 차례 다시 잡기
 scheduleRelay(30); // 그 뒤로는 보낼 때마다 다음 차례를 잡음(서버가 알려 준 간격)
 setTimeout(doChecks, 60_000); // 켜고 1분 뒤(중계에 한 번 붙은 다음) 한 번
 setTimeout(readSpecs, 45_000);

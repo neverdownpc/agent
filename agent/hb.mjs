@@ -4,6 +4,7 @@
 // 사용: hb status | hb checks | hb recheck | hb sent(방금 서버로 보낸 것 — 보안 값 가림)   (로컬 API 열쇠는 설정 파일에서 읽고 화면에 찍지 않음)
 import { K, pcLang, pcValue, CHECK_NAME_EN } from "./i18n.mjs";
 import fs from "node:fs";
+import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -274,6 +275,16 @@ try {
     const j = await r.json().catch(() => ({}));
     if (j.error === "winsec_threat") console.log(K("윈도 보안이 찾은 위협이 있어서 새 폰 연결을 멈췄어요 — Windows 보안 › 바이러스 & 위협 방지 › 현재 위협에서 처리한 뒤 다시 해 주세요.", "New phone links are paused because Windows Security found a threat — deal with it in Windows Security › Virus & threat protection › Current threats, then try again."));
     else console.log(j.shown ? K("PC 화면에 폰 연결 코드 창을 띄웠어요(숫자는 여기 찍지 않아요). 10분 안에 폰 NeverDownPC에 넣으세요.", "Showed the phone link code on this PC's screen (not printed here). Enter it on your phone within 10 minutes.") : K(`코드를 내지 못했어요: ${j.error || r.status}`, `Couldn't create a code: ${j.error || r.status}`));
+  } else if (cmd === "restart") { // 에이전트를 강제 종료 없이 다시 켬 — 에이전트가 정리하고 끝낸 뒤 예약 작업이 다시 띄움
+    let j = null;
+    try { const r = await fetch(base + "/api/restart", { method: "POST", headers: { authorization: `Bearer ${cfg.token}` }, signal: AbortSignal.timeout(10_000) }); j = await r.json().catch(() => ({})); } catch {}
+    if (j && j.restarting) console.log(K("에이전트가 하던 일을 정리하고 끝낸 뒤 다시 켜져요 — 30초쯤 뒤 hb status로 확인하세요.", "The agent is wrapping up and will start again — check with hb status in about 30 seconds."));
+    else if (j && j.why === "limit") console.log(K("오늘은 이미 6번 다시 켰어요 — 더 필요하면 PC를 다시 시작해 주세요.", "Already restarted 6 times today — restart the PC if it's still needed."));
+    else {
+      const r = spawnSync("schtasks.exe", ["/run", "/tn", "Homebase Agent"], { encoding: "utf8", windowsHide: true, timeout: 15_000 });
+      console.log(r.status === 0 ? K("에이전트가 대답하지 않아 「Homebase Agent」 예약 작업으로 켰어요 — 30초쯤 뒤 hb status로 확인하세요.", "The agent didn't answer, so the \"Homebase Agent\" task was started — check with hb status in about 30 seconds.")
+        : K("에이전트가 대답하지 않아요. Microsoft Store판이면 시작 메뉴에서 NeverDownPC를 눌러 켜 주세요.", "The agent isn't answering. For the Microsoft Store version, start NeverDownPC from the Start menu."));
+    }
   } else if (cmd === "adopt") { // QR 한 번 연결(2026-11-28): 아직 계정에 안 붙은 이 PC의 연결 QR 페이지를 다시 엶 — 비밀은 여기 찍지 않음
     const r = await fetch(base + "/api/adopt", { method: "POST", headers: { authorization: `Bearer ${cfg.token}` }, signal: AbortSignal.timeout(20_000) });
     const j = await r.json().catch(() => ({}));
@@ -283,7 +294,7 @@ try {
     else if (j.error === "store") console.log(K("Microsoft Store판은 앱이 연 연결 화면을 써 주세요.", "For the Microsoft Store version, use the link page the app opened."));
     else console.log(K(`QR을 띄우지 못했어요: ${j.error || r.status}`, `Couldn't show the QR: ${j.error || r.status}`));
   } else {
-    console.log(K("사용", "Usage") + ": hb status | hb checks | hb recheck | hb ping 이름 | hb login-stalled | hb limit-stalled | hb power-stalled | hb waste | hb waste-close ai|room 번호 | hb waste-keep|waste-skip ai 번호 | hb waste-result tidy closed|none|kept [--ses n] | hb waste-result ai|room|ssd none|kept | hb trend " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb apps " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb chat-log " + K("대화번호", "CHAT_ID") + " | hb adopt | hb sent | hb fixwifi | hb update | hb phone-code | hb usage-login | hb remote on|off | hb uninstall");
+    console.log(K("사용", "Usage") + ": hb status | hb restart | hb checks | hb recheck | hb ping 이름 | hb login-stalled | hb limit-stalled | hb power-stalled | hb waste | hb waste-close ai|room 번호 | hb waste-keep|waste-skip ai 번호 | hb waste-result tidy closed|none|kept [--ses n] | hb waste-result ai|room|ssd none|kept | hb trend " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb apps " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb chat-log " + K("대화번호", "CHAT_ID") + " | hb adopt | hb sent | hb fixwifi | hb update | hb phone-code | hb usage-login | hb remote on|off | hb uninstall");
     process.exit(2);
   }
 } catch (e) {

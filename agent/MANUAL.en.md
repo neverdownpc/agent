@@ -16,7 +16,7 @@
 | Part | What it does |
 |---|---|
 | Agent (`~\.homebase\app`) | Measures the PC every 5 s and reports to the relay — every 15 s while you're looking at this PC in the phone app or something is pending (remote actions, keys), otherwise every minute (0.10.6 — the server sets the interval, halving the cost; older versions: every 30 s). AI session states (working, turn done, waiting for an answer/approval, stalled, phone link lost) are checked every 10 s and sent right away when they change (0.10.5 — up to a minute late before; log `sessions changed — sending now`). Runs remote actions. Task "Homebase Agent" (starts at sign-in) |
-| Watchdog | Every 5 min checks the agent is alive and restarts it ("Homebase Watchdog" task) |
+| Watchdog | Every 5 min checks the agent is alive and restarts it ("Homebase Watchdog" task) · also restarts the agent when it answers but has sent nothing to the relay for over 6 min (no answer from the relay at all) while the relay answers from this PC — up to 3 times a day · never for a PC that isn't linked or was paused for a copied key · inside the agent, a send stuck for over 2 min is dropped and sent again · logs in `watchdog.log` and `agent.log` |
 | NeverDownPC server | Shows reports in the phone app and sends alerts. No report for over 3 min = "offline" |
 | Phone app | Tabs: Home · AI · PC · Settings (until 2026-11-25: Home · AI work · History · Manage · Settings — History and Manage now live inside the PC tab) (looks like a built-in iPhone app, forest green). **Each AI app is one unit** (2026-11-26): Home = top status row (✓PC + one chip per AI app — a problem shows as the chip text, e.g. "! Claude · 3 sessions stopped", "✕ ChatGPT app closed") → "to rescue" (up to 3 by urgency — approval requests → app closed/won't start → Remote Control dropped/login → other AI issues → PC-side; every card tagged Claude/Codex/PC · Codex tasks missed because the Codex app was closed merge into "The ChatGPT app is closed" · the rest fold into "n more to rescue") → weekly report → "My AI" (one row per AI app — Claude's row has two usage bars) → one "This PC" row (opens History › Usage). AI work tab = approval requests → one card per AI (header → one status line, the most urgent one: green “Running fine · n working”/“Resting · next task”, orange waiting for approval · sessions that lost the phone link (“Restore ›”) · signed out (“Retry ›”) · limit · missed task, red app closed, dimmed “PC off · last seen values” when the PC is offline → 2×2 tiles: sessions/chats · scheduled tasks and next run · 5-hour % · weekly % (ChatGPT uses the windows Codex reports · without “Show usage” on, one “Turn on usage ›” tile) — tapping a tile opens that list on the app page · a PC with only one AI also shows 3 “working now” lines under the card · the AI with a problem comes first) → each opens **a page with the same layout** (Claude: header · usage · Remote Control dropped · sessions (working/waiting only, finished ones under "Show n finished sessions") · scheduled tasks · scheduled runs · settings & checks / ChatGPT: header · conversations · scheduled tasks · settings & checks) · "AI not watched" (Cursor, VS Code etc. — only whether running). Uptime and "last 30 days protected" moved to the top of History (Usage · Summary); recent events are in History › Events |
 | Helper — Claude | Finish the checklist · restore Remote Control · run a missed scheduled task now · answer questions · performance advice (matching the timeline) |
@@ -483,6 +483,7 @@ Stay on (sleep/display/hibernate "Never", Wi-Fi power saving, wired network) · 
 ## 3. "Is it really working?" — how to check
 1. `hb status` — agent version, uptime, relay connection, last report.
 2. `hb checks` — the checklist (✓ ! ✕ ? –). `hb recheck` re-runs it.
+   - `hb restart` — restarts the agent **without killing it**: the agent wraps up and exits, then the "Homebase Agent" task (the launcher for the Store version) starts it again · if the agent doesn't answer, it only starts the task · 6 times a day. Use this first when reports stopped but the agent still answers (old last report in `hb status`) — don't end it from Task Manager or `Stop-Process`.
 3. Agent log tail: `[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Content "$env:USERPROFILE\.homebase\agent.log" -Tail 80`
 4. Phone app › History › Events (what happened when) · Settings › Activity log (who did what).
 
@@ -491,6 +492,11 @@ Stay on (sleep/display/hibernate "Never", Wi-Fi power saving, wired network) · 
 | `homebase agent 0.8.x on 127.0.0.1:47800` | Agent started (that version) |
 | `code changed — restarting agent` | Updated, restarting |
 | `relay push failed ...` | Couldn't reach the relay — fine during an internet drop, a problem if it keeps going |
+| `relay: send stuck … starting over` | A send to the relay didn't finish in 2 min — dropped and sent again |
+| `relay push error …` | An error while preparing a send — the next send is still scheduled |
+| `relay: no answer from the server … restarting (watchdog …)` | The agent answered but heard nothing from the relay for over 6 min, so the watchdog restarted it (3 a day) |
+| `… stuck …s - released` | A periodic job (checks, usage, Codex read…) never reported back — released for the next round |
+| `restart asked (hb restart …)` | Restarted with `hb restart` |
 | `awake: on` / `awake: off` | Stay-awake set / released |
 | `heal: relaunch Claude app` | Relaunched the Claude app |
 | `remote action <action> <id>` / `remote action refused` | Ran a remote action / refused (bad signature) |

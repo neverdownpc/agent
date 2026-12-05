@@ -20,6 +20,27 @@ if (-not $ok) {
   $restarted = $true
   Add-Content -Path (Join-Path $dataDir 'watchdog.log') -Value ((Get-Date).ToUniversalTime().ToString('o') + ' agent did not answer - started Homebase Agent task')
 }
+# 3) The agent answers, but has heard nothing back from the relay for a while (a send that never finished).
+#    Only if the relay answers from here (so the internet works) ask the agent to restart itself.
+#    The agent checks again and allows it 3 times a day; a paused or unlinked PC is never restarted.
+if ($ok -and $cfg.token -and $cfg.relay -and $cfg.relay.url) {
+  $hdr = @{ authorization = ('Bearer ' + [string]$cfg.token) }
+  $stale = $false
+  try { $stale = [bool]((Invoke-RestMethod -Uri ('http://127.0.0.1:{0}/api/relay-stale' -f $cfg.port) -Headers $hdr -TimeoutSec 5).stale) } catch {}
+  if ($stale) {
+    $net = $false
+    try { $null = Invoke-RestMethod -Uri ($cfg.relay.url.TrimEnd('/') + '/health') -TimeoutSec 10; $net = $true } catch {}
+    if ($net) {
+      try {
+        $rr = Invoke-RestMethod -Method Post -Uri ('http://127.0.0.1:{0}/api/relay-restart' -f $cfg.port) -Headers $hdr -TimeoutSec 5
+        if ($rr.restarting) {
+          $ok = $false; $restarted = $true
+          Add-Content -Path (Join-Path $dataDir 'watchdog.log') -Value ((Get-Date).ToUniversalTime().ToString('o') + ' agent answered but sent nothing to the relay - asked it to restart')
+        }
+      } catch {}
+    }
+  }
+}
 # relay link key: plain (old) or wrapped with Windows DPAPI for this Windows user (deviceTokenDp) - unwrap in memory only
 $devTok = $null
 if ($cfg.relay) {
