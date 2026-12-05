@@ -1,7 +1,7 @@
 {
- "version": "20261205T1418",
+ "version": "20261205T1425",
  "files": {
-  "agent.mjs": "8691ddd8f3a172026a94519b55d358089e053e849648f3480afafce9cbd46968",
+  "agent.mjs": "f6180a9b6a8bca4f3c54042f62a53fdf6e3b978ae38c326aa5d90ef4c95ea57e",
   "store.mjs": "40ea1a026b7b92a8508f7747d2371d6b9f5cc44d64449fc535d687291a762c1a",
   "auto.mjs": "7c84f69d8ad1ff545d1d1aa4b4afc61285a95cf47bf366cb2928eef8c9fe434e",
   "peer.mjs": "ca875a67b7e0374159f5058b218f3f5470e4b9b96cf7159b7acac448151415ea",
@@ -66,7 +66,7 @@
   "MANUAL.en.md": "1ddb76a4ab543777fa657c334e3271e3e47aadd4835bab8fbb47c4c43f0a7f5f"
  },
  "stage": {
-  "until": "2026-12-06T14:18:20.723Z",
+  "until": "2026-12-06T14:25:11.817Z",
   "devs": [
    "c9a146fb015c9467"
   ]
