@@ -186,6 +186,21 @@ try {
       if (ok) { try { fs.writeFileSync(path.join(DATA, LOGIN_MARK), JSON.stringify({ byUs: true, at: new Date().toISOString() })); } catch {} console.log(K("로그인됐어요.", "Signed in.")); after(await poke()); }
       else { console.log(code === "timeout" ? K("5분 안에 승인이 안 됐어요 — 다시 하려면 같은 말을 한 번 더 해 주세요.", "Not authorized within 5 minutes — say the same thing again to retry.") : K("로그인이 끝나지 않았어요 — 다시 하려면 같은 말을 한 번 더 해 주세요.", "Sign-in didn't finish — say the same thing again to retry.")); process.exit(1); }
     }
+  } else if (cmd === "disk") {
+    // 디스크가 빠르게 찰 때: 디스크마다 남은 자리·1시간에 준 양 + 최근에 커진 폴더 + 그 폴더 세션(이 PC 안에서만 · 지우지 않음)
+    // 사용: hb disk [시간(기본 3, 최대 48)]
+    const { growScan, diskReport } = await import("./diskscan.mjs");
+    const { listWork } = await import("./worktimes.mjs");
+    const hours = Math.max(1, Math.min(48, Number(process.argv[3]) || 3));
+    const api = await get("/api/disk", 10_000).catch(() => null);
+    const since = Date.now() - hours * 3600e3, home = os.homedir();
+    const letters = (api?.disks || []).map((d) => d.d + path.sep);
+    const drives = letters.length ? letters : [path.parse(home).root];
+    const a = growScan({ roots: [home], since, budgetMs: 30_000 });
+    const b = growScan({ roots: drives, since, budgetMs: Math.max(5_000, 45_000 - a.ms), exclude: [home] });
+    const list = [...a.list, ...b.list].sort((x, y) => y.bytes - x.bytes);
+    const scan = { list, done: a.done && b.done, ms: a.ms + b.ms, dirs: a.dirs + b.dirs };
+    console.log(diskReport({ api, scan, work: listWork({ hours: Math.max(hours, 24) }), hours, K }).join("\n"));
   } else if (cmd === "waste") {
     // 쓸모없이 잡아먹는 프로그램 — 이름은 이 PC 안에서만, 번호로 닫음
     const j = await get("/api/waste?fresh=1", 90_000);
@@ -294,7 +309,7 @@ try {
     else if (j.error === "store") console.log(K("Microsoft Store판은 앱이 연 연결 화면을 써 주세요.", "For the Microsoft Store version, use the link page the app opened."));
     else console.log(K(`QR을 띄우지 못했어요: ${j.error || r.status}`, `Couldn't show the QR: ${j.error || r.status}`));
   } else {
-    console.log(K("사용", "Usage") + ": hb status | hb restart | hb checks | hb recheck | hb ping 이름 | hb login-stalled | hb limit-stalled | hb power-stalled | hb waste | hb waste-close ai|room 번호 | hb waste-keep|waste-skip ai 번호 | hb waste-result tidy closed|none|kept [--ses n] | hb waste-result ai|room|ssd none|kept | hb trend " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb apps " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb chat-log " + K("대화번호", "CHAT_ID") + " | hb adopt | hb sent | hb fixwifi | hb update | hb phone-code | hb usage-login | hb remote on|off | hb uninstall");
+    console.log(K("사용", "Usage") + ": hb status | hb restart | hb checks | hb recheck | hb ping 이름 | hb login-stalled | hb limit-stalled | hb power-stalled | hb waste | hb waste-close ai|room 번호 | hb waste-keep|waste-skip ai 번호 | hb waste-result tidy closed|none|kept [--ses n] | hb waste-result ai|room|ssd none|kept | hb disk " + K("[시간]", "[hours]") + " | hb trend " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb apps " + K("[시간] [끝 시각]", "[hours] [end time]") + " | hb chat-log " + K("대화번호", "CHAT_ID") + " | hb adopt | hb sent | hb fixwifi | hb update | hb phone-code | hb usage-login | hb remote on|off | hb uninstall");
     process.exit(2);
   }
 } catch (e) {
