@@ -432,3 +432,13 @@ export function sessionMovedOn(localId, requestAt) {
   }
   return false;
 }
+// 보관된 세션 번호 묶음(골라서 정리하기 — 줄마다 결과)
+export function archivedSet(localIds) {
+  const want = new Set(localIds || []), out = new Set();
+  if (!want.size) return out;
+  for (const f of sessionFiles()) {
+    const m = /(local_[\w-]+)\.json$/.exec(f); if (!m || !want.has(m[1])) continue;
+    try { if (JSON.parse(fs.readFileSync(f, "utf8")).isArchived) out.add(m[1]); } catch {}
+  }
+  return out;
+}

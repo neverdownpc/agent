@@ -22,7 +22,7 @@ import { analyze as wasteAnalyze, cpuWattSlope, ramEpisodeStep, ssdStreakStep, t
 import { MC, MC_PREF_RE, MC_MODES, mcPrefs, applyMcPref, lowStep as mcLowStep, mcPick, mcGate, mcRegret, kindTally } from "./memclose.mjs"; // 메모리가 모자라면 고른 종류 닫기
 import { startRcServers } from "./rc-server.mjs";
 import { runChecks, runWifiPowerFix } from "./checks.mjs";
-import { readAppSessions, sessionMovedOn, sessionInfo, findInstallSession, helperInfo, sessionSig, helperAsks, projectDirs, finishedSessions, archivedCount, busySessionDirs, appCliIds } from "./sessions.mjs";
+import { readAppSessions, sessionMovedOn, sessionInfo, findInstallSession, helperInfo, sessionSig, helperAsks, projectDirs, finishedSessions, archivedCount, archivedSet, busySessionDirs, appCliIds } from "./sessions.mjs";
 import { DPICK_LIST, DPICK_RE, parseDiskPick, buildDiskPick, checkDiskPick, dpickGate, dpickDone, dpickResult, projectsFrom, inWorker } from "./diskpick.mjs"; // 폰 앱에서 디스크 골라 정리하기
 import { readAppLife, relaunchStep, readRcYield, yieldedSince } from "./app-life.mjs";
 import { loginStage, loginBackBy, LOGIN_GRACE_MS, memStep, topGroup } from "./login-mem.mjs";
@@ -52,7 +52,7 @@ import { makeLine as appLine, appendLine as appAppend, APPHIST, readLines as app
 import { listWork, workReport } from "./worktimes.mjs"; // 세션·대화 시각(hb sessions · base_sessions)
 import { runChat, convStore, dayCounter, chatDir, chatAad, cleanQuestion } from "./chat.mjs"; // 앱 안에서 PC와 이야기하기(기본 끔)
 import { createSentStore, localAuthOk, sentView } from "./sent.mjs";
-import { WPICK_LIST, WPICK_RE, parsePick, buildPick, checkPick, pickGate, pickDone, pickReport, aiBlock } from "./wpick.mjs"; // 폰 앱에서 골라 정리하기 // 방금 보낸 것 보기(hb sent — 2026-11-27)
+import { WPICK_LIST, WPICK_RE, parsePick, buildPick, checkPick, pickGate, pickDone, pickMsg, pickProgress, aiBlock } from "./wpick.mjs"; // 폰 앱에서 골라 정리하기 // 방금 보낸 것 보기(hb sent — 2026-11-27)
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // 설정·기록은 사용자 폴더의 .homebase에 둡니다(AppData 아님). Claude 데스크톱 앱은 스토어(MSIX) 앱이라
@@ -67,7 +67,7 @@ const LOG_PATH = path.join(DATA, "agent.log");
 // 밖에 적는 명령은 별칭으로, 웹 설치판이 있던 PC면 옛 작업·옛 프로그램만 치움(연결·기록 그대로) — 옛 판이 47800을 비우게 listen 전에
 const STORE = detectStore(HERE);
 if (STORE.store) { try { migrateFromWeb(DATA, { log }); } catch (e) { log("store: move from the web install failed", String(e).slice(0, 160)); } }
-const VERSION = "0.11.51"; // 0.11.51: 골라서 정리하기 — 도우미 세션이 꺼져 세션 보관을 못 맡긴 것은 「연속 실패」로 안 셈(전엔 두 번이면 그날 정리가 통째로 멈췄음) · 옛 판이 남긴 실패 셈은 비움 · 0.11.50: 잠든 도우미 — 꺼진 도우미 세션엔 보내지 않고 바로 실패(번호로 깨우는 헛길 없앰) · 두 번 연달아 꺼져 있으면 지금 상태 「잠듦」 · 골라서 정리하기는 도우미에게 넣은 결과를 기다린 뒤 보고(못 넣었으면 s=0 h=0) · 도우미 전달 연속 실패를 셈(hb status) · 0.11.49: 디스크 천천히 참(512GB 이하 · 14일 추세로 30일 안) · 외장 드라이브는 알림 없음 · 하루 기록 · 폰 앱에서 디스크 골라 정리하기(disk_pick_list · disk_pick — 폰 서명 · 목록은 자료 열쇠로 잠가 보냄 · 오래된 대화 기록 압축 보관 · 다시 생기는 것만 지우기 · 하루 5번) · hb disk-restore · 0.11.48: 윈도 업데이트 다시 시작 기다림 읽기(예·켜진 시각·사용 시간만) · 0.11.47: 디스크 꽉 참 알림(빠르게 참 · 곧 멈춤 — 드라이브 문자·숫자만) · hb disk · 0.11.46: 0.11.46: ChatGPT 도우미 부탁 문구 「메모리 부족 확인해 줘」(옛 「AI 작업 자리 확인해 줘」도 알아들음) · 도우미 스킬 같은 말 · 0.11.45: 골라 정리하기 — 목록에 「다른 프로그램」(홈 카드와 같은 셈 · 안내만) · 목록을 바로 만듦(30초 기다림 없앰) · 0.11.44: 폰 앱에서 골라 정리하기(waste_pick_list · waste_pick — 폰 서명 · 목록은 자료 열쇠로 잠가 보냄 · 고른 번호만 정중히 닫기·세션 보관 · 하루 10번 · 연속 두 번 못 하면 그날 멈춤) · 0.11.43: 주기 일 깃발(사용량·앱 안 대화·윈도 보안·도우미 넣기·Codex 읽기·메모리 닫기·ramtop·깨우기)이 끝 소식 없이 걸려도 스스로 풀림 · 점검도 5분 넘으면 다시 · hb restart(강제 종료 없이 정리하고 다시 켜짐) · 0.11.42: 서버로 소식 보내기가 조용히 멈추던 일 — 보내는 차례를 relayloop.mjs가 지킴(준비 중 예외·끝나지 않는 차례에도 다음 차례 · 2분 넘게 걸리면 풀고 새로 · 폰 열쇠 확인에 시간 한도) · 지킴이가 「대답은 하는데 서버 대답이 6분 넘게 없음」이면 인터넷 확인 뒤 에이전트를 다시 켬(하루 3번) · 0.11.41: 「살린 것」 — PC 사건 기록으로 날짜별 종류별 개수를 보내 서버 합계를 맞춤 · 사건마다 고정 번호(같은 사건을 두 번 세지 않게) · 0.11.40: 앱 안 대화 — PC의 Claude 로그인이 풀리면 오류 종류 login으로 알림 · 0.11.39: 앱 안 대화 — 질문마다 Claude를 새로 띄우고 같은 대화의 최근 몇 차례 글만 넘김(이 PC 안 chat/log에 7일) · 0.11.38: 앱 안 대화 — 긴 대화에서도 지금 고른 기간·답 모양을 차례마다 다시 알림 · 사건 기록 도구에 끝 시각·실제 종류 이름·잦은 기록 빼기·없는 종류면 있는 종류 안내 · 상태에 NeverDownPC 판 · 0.11.37: 앱 안 대화 — 폰이 이 PC를 보는 동안 2초마다 가벼운 확인으로 보낸 말을 바로 가져감 · 0.11.36: 앱 안 대화 — 목록 줄을 「주제: …」로 시작하고 줄마다 핵심 하나를 굵게 · 0.11.35: 앱 안 대화를 도우미 세션에서 이어 하기 — hb chat-log(이 PC가 만든 대화의 사람 말·답 글만 · 7일) · 조치 부탁은 「도우미에게 넘길 일」 표시 · 도구 한도로 덜 끝난 답 표시 · 0.11.34: 앱 안 대화 — 다음 질문을 그 답에 맞춘 2개(한 줄에 맞게)로 · 0.11.33: 앱 안 대화 — 다음 질문을 15자 안팎 짧은 물음 2~3개로 · 0.11.32: 앱 안 대화 — 웹 검색만 열기(페이지 열기 없음 · 검색어에 기록 속 이름 안 넣게 · 답 하나에 2번 · 몇 번 했는지와 사이트 이름을 답과 함께) · 0.11.31: 앱 안 대화 — 다음 질문을 그 답에 맞춘 3개로(빼먹지 않게) · 0.11.30: 앱 안 대화로 점검표 안내 — 설명서 도구가 항목별 하는 법 표도 읽음(항목 이름을 먼저 찾음) · 0.11.28: 앱 안 대화 — NeverDownPC 자신의 기록(업데이트·패스키·설정 바꿈)은 수상하다고 하지 않게 · 0.11.27: 앱 안 대화 — 읽는 기록 진행 알림(도구 이름만) · 설명서 찾기 도구(base_manual) · 답 모양 틀(결론·근거·할 수 있는 것·다음 질문) · 주제 필터 · 0.11.26:앱 안에서 PC와 이야기하기(기본 끔 — 읽기만 하는 Claude Code · 잠근 말·답) · hb sessions(세션·대화 시각) · 0.11.25: hb apps — 겹침 줄에서 같은 이름 프로그램(Claude 앱·Claude Code의 claude.exe)에 묶음 이름 · 0.11.24: 프로그램별 사용 기록(apphist.jsonl — 이 PC 안에만 30일 · 5분마다 묶음별 합계·많이 쓴 프로그램 · hb apps · 서버로 안 보냄) · 0.11.23: ChatGPT 대화 승인 방식이 일부만 보이던 것 — 긴 경로 모양(\?\C:)으로 적힌 기록 · 보관한 대화 · 아주 긴 차례도 읽음 · 0.11.22: 도우미 세션(지금 것·바뀌기 전 옛 것 — 첫 말이 도우미 표시)은 Remote Control 끊김(앱 다시 켜짐·메모리로 재움)으로 안 셈 · 0.11.21: 메모리가 모자라면 고른 종류 닫기(mem_close — 기본 끔 · 폰 서명 · 서버 스위치 shadow·live·off · 잘못 닫으면 그 종류 멈춤) · ChatGPT 대화가 남긴 프로그램 찾기(어느 AI 꼬리표 · 대화 작업 폴더) · 정리 목록 종류별 숫자 · 0.11.20: 주석·설명서 정리 · 파일 머리말 Apache-2.0(PC 프로그램 공개 — 코드 동작은 0.11.19와 같음) · 0.11.19: PC 다시 시작도 PC가 고정한 패스키로 직접 확인(직접 보낼 때·AI 요청 승인 때 · 모르는 패스키면 바로 한 번 다시 맞춤) · 0.11.18: 한도 뒤 세션 살리기(3일 넘은 한도 세션 · 한도 중 도우미 조치 기다림 · 풀리면 셈 비움 · 다시 켜짐 24시간 · 풀리기 ±30분 잠들지 않게 · attached면 끊김 아님) · Codex 승인 훅은 도구 종류만 · 사건에 대화 번호 없음 · 0.11.17: 기록이 조용한 미완료 차례를 멈춤 경고 대신 진행 중 안내로 표시 · 0.11.16: Codex PermissionRequest 즉시 감지·승인 알림·승인 대기 세션 표시 // 0.11.15: ChatGPT만 쓰는 PC 짝 맞추기 1단계 — 예약 작업 전에 깨우기가 ChatGPT 예약 작업도 · Claude 없는 PC엔 사용량 보기(Claude 설정 파일)를 켜지 않음 · 점검표 rc_server도 「해당 없음」 · 0.11.14: Claude 앱이 없는 PC는 claudeApp을 안 보내고 다시 켜지 않음 · 0.11.13: 「QR 한 번」 설치·연결 — 토큰 없이 설치한 PC는 화면에 연결 QR(127.0.0.1/adopt) · hb adopt · 0.11.12: 질문 단추(wrap_up ask)로 끝난 차례도 「대답 기다림」(앱이 completed로 적어도) · 0.11.11: Microsoft Store판 준비(스토어판이면 자체 업데이트 끔 · 별칭 · 웹 설치판에서 옮기기 · 지킴이 작업 · 첫 연결 — 웹 설치판엔 깨우기 작업이 NeverDownPC가 없으면 스스로 지워지는 것만) · 0.11.10: 강제로 닫기는 한 번 더 묻고(정중한 닫기 실패한 「남은 것」만 · --force · 닫기 직전 다시 확인) · 0.11.9: 메모리 정리 2단계(그림자 판단 · 보호 12가지 · hb waste-keep/skip · 정중한 닫기만 · 후회 · 안전 신호 개수) · 0.11.8: 알림 고치기(D1 대화 기록에만 적힌 줄 건너뛰기 · resumedBy · hb limit-stalled · claude_limit) · 0.11.7: 메모리 정리 · 수시 정리 · 끝난 세션 저절로 보관(claude_tidy — 기본 끔) · 정리 결과 tidy · 0.11.6: hb sent — 폴더 없는 프로그램 이름(codex.exe 등)은 경로 모양으로 세지 않고 따로 한 줄(2026-11-27 이 PC에서 확인) · 0.11.5: 방금 보낸 것 보기(hb sent — 마지막 소식 본문을 메모리에만, 127.0.0.1 /api/sent, 보안 값 가림 · 2026-11-27) · 0.11.4: VBScript 없이 띄우기 — 예약 작업 3개(에이전트·지킴이·깨우기)를 wscript + .vbs 대신 conhost --headless로, 옛 설치는 켤 때 install.ps1 -Migrate로 옮김(2026-11-27) · 0.11.3: 잠금 켠 PC — 예약 작업으로 돈 Claude 세션의 작업 id(sessions[].task)도 표식으로(2026-11-26 실제 저장소 확인) · 0.11.2: 윈도 보안 확인과 멈춤(winsec.ps1·winsec.mjs — 위협이면 원격 조치·새 폰 연결·저절로 살리기·도우미 넣기 멈춤, 2026-11-26) · 0.11.1: 서버도 못 읽게 2단계 — 이름 잠그기(seal.mjs · pref_seal_on/off · 표식 비밀도 감싸 넘김, 2026-11-26) · 0.11.0: 서버도 못 읽게 1단계 — 자료 열쇠(datakey.json · 자격 있는 폰에 감싸 넘기기 · 폰 지우면 새 판, 2026-11-26) · 0.10.27: 열쇠 복제 알아채기(이어 가는 값 chain.json — 2026-11-26) · 0.10.26: 도우미 스킬 머리글 model·effort · /homebase 직접 부름 알아채기(2026-11-26)n
+const VERSION = "0.11.52"; // 0.11.52: 골라서 정리하기 2판 — 줄마다 결과(목록 번호 ok·no·sk)·정리 전·후 남은 메모리 · 하는 동안 진행(실제 보관된 세션 3초마다) · 정리 결과에 2분 뒤 다시 잰 남은 메모리(availLater) · 0.11.51: 골라서 정리하기 — 도우미 세션이 꺼져 세션 보관을 못 맡긴 것은 「연속 실패」로 안 셈(전엔 두 번이면 그날 정리가 통째로 멈췄음) · 옛 판이 남긴 실패 셈은 비움 · 0.11.50: 잠든 도우미 — 꺼진 도우미 세션엔 보내지 않고 바로 실패(번호로 깨우는 헛길 없앰) · 두 번 연달아 꺼져 있으면 지금 상태 「잠듦」 · 골라서 정리하기는 도우미에게 넣은 결과를 기다린 뒤 보고(못 넣었으면 s=0 h=0) · 도우미 전달 연속 실패를 셈(hb status) · 0.11.49: 디스크 천천히 참(512GB 이하 · 14일 추세로 30일 안) · 외장 드라이브는 알림 없음 · 하루 기록 · 폰 앱에서 디스크 골라 정리하기(disk_pick_list · disk_pick — 폰 서명 · 목록은 자료 열쇠로 잠가 보냄 · 오래된 대화 기록 압축 보관 · 다시 생기는 것만 지우기 · 하루 5번) · hb disk-restore · 0.11.48: 윈도 업데이트 다시 시작 기다림 읽기(예·켜진 시각·사용 시간만) · 0.11.47: 디스크 꽉 참 알림(빠르게 참 · 곧 멈춤 — 드라이브 문자·숫자만) · hb disk · 0.11.46: 0.11.46: ChatGPT 도우미 부탁 문구 「메모리 부족 확인해 줘」(옛 「AI 작업 자리 확인해 줘」도 알아들음) · 도우미 스킬 같은 말 · 0.11.45: 골라 정리하기 — 목록에 「다른 프로그램」(홈 카드와 같은 셈 · 안내만) · 목록을 바로 만듦(30초 기다림 없앰) · 0.11.44: 폰 앱에서 골라 정리하기(waste_pick_list · waste_pick — 폰 서명 · 목록은 자료 열쇠로 잠가 보냄 · 고른 번호만 정중히 닫기·세션 보관 · 하루 10번 · 연속 두 번 못 하면 그날 멈춤) · 0.11.43: 주기 일 깃발(사용량·앱 안 대화·윈도 보안·도우미 넣기·Codex 읽기·메모리 닫기·ramtop·깨우기)이 끝 소식 없이 걸려도 스스로 풀림 · 점검도 5분 넘으면 다시 · hb restart(강제 종료 없이 정리하고 다시 켜짐) · 0.11.42: 서버로 소식 보내기가 조용히 멈추던 일 — 보내는 차례를 relayloop.mjs가 지킴(준비 중 예외·끝나지 않는 차례에도 다음 차례 · 2분 넘게 걸리면 풀고 새로 · 폰 열쇠 확인에 시간 한도) · 지킴이가 「대답은 하는데 서버 대답이 6분 넘게 없음」이면 인터넷 확인 뒤 에이전트를 다시 켬(하루 3번) · 0.11.41: 「살린 것」 — PC 사건 기록으로 날짜별 종류별 개수를 보내 서버 합계를 맞춤 · 사건마다 고정 번호(같은 사건을 두 번 세지 않게) · 0.11.40: 앱 안 대화 — PC의 Claude 로그인이 풀리면 오류 종류 login으로 알림 · 0.11.39: 앱 안 대화 — 질문마다 Claude를 새로 띄우고 같은 대화의 최근 몇 차례 글만 넘김(이 PC 안 chat/log에 7일) · 0.11.38: 앱 안 대화 — 긴 대화에서도 지금 고른 기간·답 모양을 차례마다 다시 알림 · 사건 기록 도구에 끝 시각·실제 종류 이름·잦은 기록 빼기·없는 종류면 있는 종류 안내 · 상태에 NeverDownPC 판 · 0.11.37: 앱 안 대화 — 폰이 이 PC를 보는 동안 2초마다 가벼운 확인으로 보낸 말을 바로 가져감 · 0.11.36: 앱 안 대화 — 목록 줄을 「주제: …」로 시작하고 줄마다 핵심 하나를 굵게 · 0.11.35: 앱 안 대화를 도우미 세션에서 이어 하기 — hb chat-log(이 PC가 만든 대화의 사람 말·답 글만 · 7일) · 조치 부탁은 「도우미에게 넘길 일」 표시 · 도구 한도로 덜 끝난 답 표시 · 0.11.34: 앱 안 대화 — 다음 질문을 그 답에 맞춘 2개(한 줄에 맞게)로 · 0.11.33: 앱 안 대화 — 다음 질문을 15자 안팎 짧은 물음 2~3개로 · 0.11.32: 앱 안 대화 — 웹 검색만 열기(페이지 열기 없음 · 검색어에 기록 속 이름 안 넣게 · 답 하나에 2번 · 몇 번 했는지와 사이트 이름을 답과 함께) · 0.11.31: 앱 안 대화 — 다음 질문을 그 답에 맞춘 3개로(빼먹지 않게) · 0.11.30: 앱 안 대화로 점검표 안내 — 설명서 도구가 항목별 하는 법 표도 읽음(항목 이름을 먼저 찾음) · 0.11.28: 앱 안 대화 — NeverDownPC 자신의 기록(업데이트·패스키·설정 바꿈)은 수상하다고 하지 않게 · 0.11.27: 앱 안 대화 — 읽는 기록 진행 알림(도구 이름만) · 설명서 찾기 도구(base_manual) · 답 모양 틀(결론·근거·할 수 있는 것·다음 질문) · 주제 필터 · 0.11.26:앱 안에서 PC와 이야기하기(기본 끔 — 읽기만 하는 Claude Code · 잠근 말·답) · hb sessions(세션·대화 시각) · 0.11.25: hb apps — 겹침 줄에서 같은 이름 프로그램(Claude 앱·Claude Code의 claude.exe)에 묶음 이름 · 0.11.24: 프로그램별 사용 기록(apphist.jsonl — 이 PC 안에만 30일 · 5분마다 묶음별 합계·많이 쓴 프로그램 · hb apps · 서버로 안 보냄) · 0.11.23: ChatGPT 대화 승인 방식이 일부만 보이던 것 — 긴 경로 모양(\?\C:)으로 적힌 기록 · 보관한 대화 · 아주 긴 차례도 읽음 · 0.11.22: 도우미 세션(지금 것·바뀌기 전 옛 것 — 첫 말이 도우미 표시)은 Remote Control 끊김(앱 다시 켜짐·메모리로 재움)으로 안 셈 · 0.11.21: 메모리가 모자라면 고른 종류 닫기(mem_close — 기본 끔 · 폰 서명 · 서버 스위치 shadow·live·off · 잘못 닫으면 그 종류 멈춤) · ChatGPT 대화가 남긴 프로그램 찾기(어느 AI 꼬리표 · 대화 작업 폴더) · 정리 목록 종류별 숫자 · 0.11.20: 주석·설명서 정리 · 파일 머리말 Apache-2.0(PC 프로그램 공개 — 코드 동작은 0.11.19와 같음) · 0.11.19: PC 다시 시작도 PC가 고정한 패스키로 직접 확인(직접 보낼 때·AI 요청 승인 때 · 모르는 패스키면 바로 한 번 다시 맞춤) · 0.11.18: 한도 뒤 세션 살리기(3일 넘은 한도 세션 · 한도 중 도우미 조치 기다림 · 풀리면 셈 비움 · 다시 켜짐 24시간 · 풀리기 ±30분 잠들지 않게 · attached면 끊김 아님) · Codex 승인 훅은 도구 종류만 · 사건에 대화 번호 없음 · 0.11.17: 기록이 조용한 미완료 차례를 멈춤 경고 대신 진행 중 안내로 표시 · 0.11.16: Codex PermissionRequest 즉시 감지·승인 알림·승인 대기 세션 표시 // 0.11.15: ChatGPT만 쓰는 PC 짝 맞추기 1단계 — 예약 작업 전에 깨우기가 ChatGPT 예약 작업도 · Claude 없는 PC엔 사용량 보기(Claude 설정 파일)를 켜지 않음 · 점검표 rc_server도 「해당 없음」 · 0.11.14: Claude 앱이 없는 PC는 claudeApp을 안 보내고 다시 켜지 않음 · 0.11.13: 「QR 한 번」 설치·연결 — 토큰 없이 설치한 PC는 화면에 연결 QR(127.0.0.1/adopt) · hb adopt · 0.11.12: 질문 단추(wrap_up ask)로 끝난 차례도 「대답 기다림」(앱이 completed로 적어도) · 0.11.11: Microsoft Store판 준비(스토어판이면 자체 업데이트 끔 · 별칭 · 웹 설치판에서 옮기기 · 지킴이 작업 · 첫 연결 — 웹 설치판엔 깨우기 작업이 NeverDownPC가 없으면 스스로 지워지는 것만) · 0.11.10: 강제로 닫기는 한 번 더 묻고(정중한 닫기 실패한 「남은 것」만 · --force · 닫기 직전 다시 확인) · 0.11.9: 메모리 정리 2단계(그림자 판단 · 보호 12가지 · hb waste-keep/skip · 정중한 닫기만 · 후회 · 안전 신호 개수) · 0.11.8: 알림 고치기(D1 대화 기록에만 적힌 줄 건너뛰기 · resumedBy · hb limit-stalled · claude_limit) · 0.11.7: 메모리 정리 · 수시 정리 · 끝난 세션 저절로 보관(claude_tidy — 기본 끔) · 정리 결과 tidy · 0.11.6: hb sent — 폴더 없는 프로그램 이름(codex.exe 등)은 경로 모양으로 세지 않고 따로 한 줄(2026-11-27 이 PC에서 확인) · 0.11.5: 방금 보낸 것 보기(hb sent — 마지막 소식 본문을 메모리에만, 127.0.0.1 /api/sent, 보안 값 가림 · 2026-11-27) · 0.11.4: VBScript 없이 띄우기 — 예약 작업 3개(에이전트·지킴이·깨우기)를 wscript + .vbs 대신 conhost --headless로, 옛 설치는 켤 때 install.ps1 -Migrate로 옮김(2026-11-27) · 0.11.3: 잠금 켠 PC — 예약 작업으로 돈 Claude 세션의 작업 id(sessions[].task)도 표식으로(2026-11-26 실제 저장소 확인) · 0.11.2: 윈도 보안 확인과 멈춤(winsec.ps1·winsec.mjs — 위협이면 원격 조치·새 폰 연결·저절로 살리기·도우미 넣기 멈춤, 2026-11-26) · 0.11.1: 서버도 못 읽게 2단계 — 이름 잠그기(seal.mjs · pref_seal_on/off · 표식 비밀도 감싸 넘김, 2026-11-26) · 0.11.0: 서버도 못 읽게 1단계 — 자료 열쇠(datakey.json · 자격 있는 폰에 감싸 넘기기 · 폰 지우면 새 판, 2026-11-26) · 0.10.27: 열쇠 복제 알아채기(이어 가는 값 chain.json — 2026-11-26) · 0.10.26: 도우미 스킬 머리글 model·effort · /homebase 직접 부름 알아채기(2026-11-26)n
 
 function log(...a) {
   const line = `${new Date().toISOString()} ${a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ")}\n`;
@@ -1948,8 +1948,10 @@ async function wpickRun(c) {
   config.wpick = g.rec; saveConfig();
   if (!g.ok) { log("wpick refused", g.why); return cmdReport(c.id, "failed", "wpick " + g.why); }
   const P = wpick; wpick = null; // 한 목록은 한 번만
-  cmdReport(c.id, "running");
+  cmdReport(c.id, "running", pickProgress([], pick.nums.length));
+  const before0 = freeMb();
   let closed = 0, left = 0, dropped = 0, ids = [];
+  const okN = [], noN = [], skN = [], sesN = new Map(); // 줄마다 결과(목록 번호) · 세션 local_ → 번호
   try {
     await scanWaste(); // 닫기 직전 다시 재기 — 그사이 움직였거나 「일부러 도는 것」이 됐으면 뺌
     const L = wasteList;
@@ -1957,26 +1959,50 @@ async function wpickRun(c) {
     const groups = wasteLast?.groups || [], aiOk = [];
     for (const x of chk.ai) {
       const it = L.ai.find((a) => a.i === x.i), now = it && groups.find((q) => q.key === it.rootKey);
-      if (now && !aiBlock(now)) aiOk.push(x.i); else dropped++;
+      if (now && !aiBlock(now)) aiOk.push(x.i); else { dropped++; skN.push(x.n); }
     }
+    const nOf = (i) => (chk.ai.find((x) => x.i === i) || {}).n;
     if (aiOk.length) {
       const r = await wasteClose("ai", aiOk, P.ticket);
-      if (r.error) { log("wpick close", r.error); dropped += aiOk.length; }
-      else { closed = r.closed.length; left = r.left.length; }
+      if (r.error) { log("wpick close", r.error); for (const i of aiOk) noN.push(nOf(i)); }
+      else { closed = r.closed.length; left = r.left.length; for (const x of r.closed) okN.push(nOf(x.i)); for (const x of r.left) noN.push(nOf(x.i)); }
+      if (closed) cmdReport(c.id, "running", pickProgress(okN, pick.nums.length));
     }
     const sesNow = new Set((wasteLast?.ses || []).map((q) => q.localId));
-    ids = chk.ses.map((x) => x.localId).filter((id) => sesNow.has(id)); // 그사이 다시 일하기 시작한 세션은 뺌
-    dropped += chk.ses.length - ids.length;
+    for (const x of chk.ses) { if (sesNow.has(x.localId)) { ids.push(x.localId); sesN.set(x.localId, x.n); } else { dropped++; skN.push(x.n); } } // 그사이 다시 일하기 시작한 세션은 뺌
   } catch (e) { log("wpick run", String(e.message || e).slice(0, 120)); }
-  const finish = (sesN) => {
-    if (tidyRound && (closed || sesN)) tidyFinish("closed").catch(() => {}); // 결과 사건(waste_result tidy) — 아무것도 안 됐으면 남기지 않음(헛알림으로 세지 않게)
-    config.wpick = pickDone(config.wpick, day, closed + sesN > 0, ids.length > 0 && !sent && !closed && !left); saveConfig(); // 도우미가 꺼져 세션 보관을 못 맡긴 것만이면 실패로 안 셈(그날 정리가 멈추지 않게)
-    log("wpick done closed " + closed + " left " + left + " ses " + sesN + " dropped " + dropped);
-  };
-  let sent = false;
-  if (ids.length) sent = await new Promise((res) => autoPend({ kind: "tidy", ids }, res)(() => setTimeout(() => finish(archivedCount(ids)), 5000))); // 세션 보관은 도우미가 Claude 앱 보관 기능으로 — 고른 번호만 · 넣은 결과를 기다린 뒤 보고(못 넣었으면 s=0 h=0 — 폰이 「보관하지 못했어요」)
-  else finish(0);
-  cmdReport(c.id, "done", pickReport({ c: closed, l: left, x: dropped, ses: ids.length, sent }));
+  // 세션 보관은 도우미가 Claude 앱 보관 기능으로 — 고른 번호만 · 실제로 보관됐는지 3초마다 보고(번호만) · 다 되거나 도우미가 끝낸 뒤 20초 · 길어야 4분
+  let sent = false, arch = new Set();
+  if (ids.length) {
+    let helperDone = false;
+    sent = await new Promise((res) => autoPend({ kind: "tidy", ids }, res)(() => { helperDone = true; }));
+    if (sent) {
+      const t0 = Date.now(); let doneAt = 0, last = "";
+      for (;;) {
+        arch = archivedSet(ids);
+        const msg = pickProgress([...okN, ...[...arch].map((id) => sesN.get(id))], pick.nums.length);
+        if (msg !== last) { last = msg; cmdReport(c.id, "running", msg); }
+        if (arch.size >= ids.length) break;
+        if (helperDone && !doneAt) doneAt = Date.now();
+        if ((doneAt && Date.now() - doneAt > 20e3) || Date.now() - t0 > 4 * 60e3) break;
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+  }
+  for (const id of ids) (arch.has(id) ? okN : noN).push(sesN.get(id));
+  for (const n of pick.nums) if (!okN.includes(n) && !noN.includes(n) && !skN.includes(n)) noN.push(n); // 어디에도 안 든 것(예외로 멈춤)은 「못 함」
+  // 메모리: 정리 차례(tidyRound)가 있으면 그 전·후 값(홈 결과 카드와 같은 숫자) · 없으면 이 차례 시작·5초 뒤
+  let b = null, a = null;
+  if (closed || arch.size) {
+    let r = null;
+    if (tidyRound) { try { r = await tidyFinish("closed"); } catch {} }
+    if (r && Number.isFinite(r.before) && Number.isFinite(r.after)) { b = r.before; a = r.after; }
+    else { await new Promise((ok) => setTimeout(ok, 5000)); b = before0; a = freeMb(); }
+  }
+  config.wpick = pickDone(config.wpick, day, closed + arch.size > 0, ids.length > 0 && !sent && !closed && !left); saveConfig(); // 도우미가 꺼져 세션 보관을 못 맡긴 것만이면 실패로 안 셈(그날 정리가 멈추지 않게)
+  log("wpick done closed " + closed + " left " + left + " ses " + arch.size + "/" + ids.length + " dropped " + dropped);
+  cmdReport(c.id, "done", pickMsg({ c: closed, l: left, x: dropped, arch: arch.size, want: ids.length, sent, ok: okN, no: noN, sk: skN, b, a }));
+  setTimeout(pushRelay, 3000); // 홈 카드가 바로 바뀌게 — 1분을 기다리지 않고 지금 상태도 보냄
 }
 // ── 폰 앱에서 디스크 골라 정리하기 ──
 // 목록: 폰이 서명한 disk_pick_list → 정리 목록(종류·크기·개수 — 경로·파일 이름 없이)을 이 PC의 자료 열쇠로 잠가 중계에 올림(서버는 못 읽음)
@@ -2096,6 +2122,14 @@ function tidyEvent(d) {
   const e = { src: "homebase", t: new Date().toISOString(), kind: "waste_result", id: 0, detail: { k: "tidy", ...d } };
   if (addEvent(e)) { newSinceRelay.push(e); pushSoon(); }
 }
+function tidyLaterFlush(force) {
+  const L = config.tidyLater; if (!L || !L.d) return;
+  if (!force && Date.now() - L.at < 110e3) return;
+  delete config.tidyLater; saveConfig();
+  const later = freeMb(), d = { ...L.d };
+  if (Date.now() - L.at < 10 * 60e3 && Number.isFinite(d.availAfter) && later > d.availAfter) d.availLater = later; // 10분 넘게 지났으면(다시 켜진 뒤 등) 다른 일이 섞여 안 씀
+  tidyEvent(d);
+}
 function tidyFinish(result, sesClaim) {
   if (!["closed", "none", "kept"].includes(result)) return Promise.resolve({ error: "bad" });
   const R = tidyRound; tidyRound = null; if (R) clearTimeout(R.timer);
@@ -2106,14 +2140,18 @@ function tidyFinish(result, sesClaim) {
   return new Promise((ok) => setTimeout(ok, 5000)).then(() => { // 꺼진 프로세스의 메모리가 돌아올 틈
     const after = freeMb(), c = R.closed, cpu = Math.round(c.reduce((a, x) => a + x.cpu, 0) * 10) / 10, mins = Math.max(0, ...c.map((x) => x.mins)), w = Math.round(wasteSlope.v * cpu * 10) / 10;
     const d = { r: "closed", ses, ...(R.before != null ? { availBefore: R.before, availAfter: after } : {}), ...(c.length ? { n: c.reduce((a, x) => a + x.n, 0), cpu, ramMb: c.reduce((a, x) => a + x.ramMb, 0), gpuMb: c.reduce((a, x) => a + x.gpuMb, 0), mins, w, wh: Math.round(w * mins / 60), t: kindTally(c.filter((x) => x.kind)) } : {}) };
-    tidyEvent(d);
+    // 결과 사건은 2분 뒤 한 번 더 재서 보냄(availLater) — 윈도가 닫힌 프로그램의 메모리를 천천히 돌려줘서 5초 값은 보통 적게 나옴 · 에이전트가 그사이 다시 켜져도 tidyCheck가 보냄
+    if (config.tidyLater) tidyLaterFlush(true); // 앞 차례 결과가 아직 남았으면 먼저 보냄(잃지 않게)
+    config.tidyLater = { d, at: Date.now() };
     config.tidyMem = { ...(config.tidyMem || {}), doneAt: Date.now() }; saveConfig(); wstat("acc"); // 받아들임 — 다음 권하기는 간격 뒤
+    setTimeout(tidyLaterFlush, 115e3).unref?.();
     log("tidy done ses " + ses + " progs " + c.length);
     return { ok: true, r: "closed", ses, claimed, before: R.before, after, n: d.n || 0 };
   });
 }
 // 5분마다: 정리할 수 있는 양 = 끝난 세션 메모리 + 「쓸모없는 프로그램」 기준의 남은 프로그램 → 기준을 넘고 간격이 지났으면 사건 waste_found { k: tidy, ramMb, ses, n, busy, w }(숫자만)
 function tidyCheck(r) {
+  if (config.tidyLater && Date.now() - config.tidyLater.at > 3 * 60e3) tidyLaterFlush(true); // 다시 켜져서 2분 타이머를 놓친 결과
   const now = Date.now(), tp = tidyPrefs(config), progs = (r.found || []).filter((g) => g.label === "left"), ses = r.ses || [];
   const busyG = (r.found || []).filter((g) => g.label === "spin"), amt = ses.reduce((a, q) => a + q.proc.ramMb, 0) + progs.reduce((a, g) => a + g.ramMb, 0);
   config.tidyMem = config.tidyMem || {};

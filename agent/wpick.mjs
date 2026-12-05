@@ -99,3 +99,16 @@ export function pickDone(rec, day, any, soft = false) {
 export const resultMsg = (o) => `wpick c=${o.c | 0} l=${o.l | 0} s=${o.s | 0} x=${o.x | 0}`;
 // 보고: 세션 보관은 도우미에게 넣었을 때만 s=개수 · 못 넣었으면(도우미 세션이 멈춤 등) s=0 h=0 — 폰이 「보관하지 못했어요」로 보임(「도우미가 보관해요」 거짓 성공 막기)
 export const pickReport = (o) => resultMsg({ c: o.c, l: o.l, x: o.x, s: o.sent ? o.ses : 0 }) + (o.ses > 0 && !o.sent ? " h=0" : "");
+// 줄마다 결과(번호 묶음만 — 이름·제목 없음): ok 된 것 · no 못 한 것 · sk 그사이 사용 중이 돼서 뺀 것 · b·a 정리 전·후 남은 메모리 MB
+// s는 실제로 보관된 개수(도우미에게 넣은 수가 아니라) · h=0은 도우미에게 못 넣었을 때
+export const pickMsg = (o) => resultMsg({ c: o.c, l: o.l, x: o.x, s: o.arch }) + (o.want > 0 && !o.sent ? " h=0" : "") +
+  ` ok=${maskOf(o.ok || []) || "0"} no=${maskOf(o.no || []) || "0"} sk=${maskOf(o.sk || []) || "0"}` + (Number.isFinite(o.b) && Number.isFinite(o.a) ? ` b=${Math.round(o.b)} a=${Math.round(o.a)}` : "");
+// 하는 중(running) 한 줄: 지금까지 끝난 번호 · 모두 몇 개
+export const pickProgress = (ok, total) => `wpick p ok=${maskOf(ok || []) || "0"} n=${total | 0}`;
+// 같은 글을 폰이 읽는 모양(시험·hb용) — 폰 app.js wpParse와 같은 규칙
+export function parsePickMsg(m) {
+  const s = String(m || ""), r = /^wpick c=(\d+) l=(\d+) s=(\d+) x=(\d+)(?: h=(\d+))?(?: ok=([0-9a-z]+) no=([0-9a-z]+) sk=([0-9a-z]+))?(?: b=(\d+) a=(\d+))?$/.exec(s);
+  if (!r) return null;
+  const ns = (x) => (x && x !== "0" ? numsOf(x) || [] : []);
+  return { c: +r[1], l: +r[2], s: +r[3], x: +r[4], h: r[5] === undefined ? null : +r[5], ok: ns(r[6]), no: ns(r[7]), sk: ns(r[8]), b: r[9] === undefined ? null : +r[9], a: r[10] === undefined ? null : +r[10] };
+}
