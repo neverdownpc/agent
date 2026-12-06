@@ -49,7 +49,8 @@ function tail(p, bytes) {
 }
 // 대화 기록 끝: 마지막 assistant가 end_turn이면 「차례 끝」, 그 뒤가 도구 결과·사용자 말이거나 assistant가 tool_use면 「작업 중」(오래 조용하면 「멈춤」)
 // 「다시 붙이기」가 깨울 때 보내는 말의 표시 — 대화에 이게 있으면 NeverDownPC가 다시 붙인 것
-export const REATTACH_MARK = "[NeverDownPC Remote Control 복구]"; // 옛 표시 「[NeverDownPC 다시 붙이기]」도 알아봄
+export const REATTACH_MARK = "[NeverDownPC Remote Control 복구]"; // 영어 「[NeverDownPC Remote Control restore]」(그 밖의 언어도) · 일본어 「[NeverDownPC Remote Control 復旧]」 · 옛 표시 「[NeverDownPC 다시 붙이기]」도 알아봄
+export const REATTACH_RE = /neverdownpc (remote control 복구|remote control restore|remote control 復旧|다시 붙이기)/i; // 깨우기 글의 표시(언어마다)
 // Claude 사용 한도: Claude가 남긴 한도 기록(apiError·quotaLimits)에서 종류·풀리는 시각만 — 글자는 안 읽음
 // (옛 판 「Claude AI usage limit reached|<초>」도 알아봄)
 // Claude 자체 「사용 한도에서 자동으로 이어서」는 프로젝트·로컬 설정 파일에 이 칸이 있으면 꺼짐(공식 문서) — 한도에 걸린 세션만 봄
@@ -220,7 +221,7 @@ export function readAppSessions(openRequests = new Map(), life = null, ry = null
     if (life && !rcLost && (life.prevEnabled.has(j.sessionId) || life.stoppedOnQuit.has(j.sessionId)) && life.enabledSince.has(j.sessionId)) {
       const tp = transcriptPath(j.lastAssistantCliSessionId || j.cliSessionId), tt = tp ? tail(tp, 200_000) : null;
       // 다른 세션이 보낸 메시지(cross-session)로 앱이 다시 켜진 뒤에 들어왔고, 그 안에 표시가 있을 때만(대화 속 다른 곳에 적힌 같은 글자는 안 셈)
-      const woke = tt && tt.text.split(/\r?\n/).some((l) => { if (!l.includes("cross-session-message") || !/neverdownpc (remote control 복구|remote control restore|다시 붙이기)/i.test(l)) return false; try { const o = JSON.parse(l); return o.type === "user" && Date.parse(o.timestamp || 0) >= life.startAt && !JSON.stringify(o.message?.content || "").includes("tool_result"); } catch { return false; } });
+      const woke = tt && tt.text.split(/\r?\n/).some((l) => { if (!l.includes("cross-session-message") || !REATTACH_RE.test(l)) return false; try { const o = JSON.parse(l); return o.type === "user" && Date.parse(o.timestamp || 0) >= life.startAt && !JSON.stringify(o.message?.content || "").includes("tool_result"); } catch { return false; } });
       rcBackBy = woke ? "neverdownpc" : "pc";
     }
     out.push({

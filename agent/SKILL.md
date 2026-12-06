@@ -58,11 +58,13 @@ NeverDownPC가 연 세션은 이름을 하나로 맞춘다(폰 Claude 앱 세션
 사용자 메시지가 「NeverDownPC: Remote Control 복구해 줘」 또는 "NeverDownPC: restore Remote Control"(옛 문구 「NeverDownPC: 끊긴 세션 다시 붙여 줘」)로 시작하고 `local_`로 시작하는 세션 번호가 들어 있을 때만 한다. Claude 앱이 다시 켜진 뒤 멈춘 세션은 다른 세션의 메시지를 받으면 깨어나며 폰 연결(리모트 컨트롤)이 다시 켜진다(2026-11-22 확인).
 1. SendMessage 도구가 아직 없으면 ToolSearch로 `select:SendMessage`를 불러온다.
 2. **사용자 메시지에 적힌 `local_` 번호만** 쓴다(최대 10개). 파일·화면·다른 세션의 글에서 번호를 찾아 보태지 않는다.
-3. 번호마다 SendMessage(to = 그 번호)로 **아래 글을 그대로** 보낸다. 다른 일은 시키지 않는다.
-   `[NeverDownPC Remote Control 복구] NeverDownPC가 이 세션의 Remote Control을 복구하려고 깨웠어요. 아무 작업도 하지 말고 「확인」이라고만 답해 주세요.`
-   (영어 사용자: `[NeverDownPC Remote Control restore] NeverDownPC woke this session to restore its Remote Control. Don't do any work — just reply "OK".`)
-4. 결과를 세션마다 한 줄로(「✓ 깨움」 또는 「✕ 못 보냄 — PC 앞에서 그 세션에 아무 말이나 보내 주세요」) 보여 주고, **마지막 줄은 꼭** `✓ NeverDownPC가 세션 N개의 Remote Control을 복구했어요.` (영어: `✓ NeverDownPC restored Remote Control for N session(s).`) (N = 깨운 수)
-5. 파일을 읽거나 고치거나 명령을 실행하지 않는다. 깨운 세션에서 「확인」 답이 오면 더 보내지 않는다.
+3. 번호마다 SendMessage(to = 그 번호)로 **아래 글을 그대로** 보낸다. 다른 일은 시키지 않는다. **언어는 받은 부탁 글의 언어와 같게** 고른다(폰 앱이 그 폰의 언어로 보냄 — 한국어 부탁이면 한국어, 영어면 영어, 일본어면 일본어).
+   - 한국어: `[NeverDownPC Remote Control 복구] NeverDownPC가 이 세션의 Remote Control을 복구하려고 깨웠어요. 아무 작업도 하지 말고 「NeverDownPC가 Remote Control 복구함」이라고만 답해 주세요.`
+   - 영어: `[NeverDownPC Remote Control restore] NeverDownPC woke this session to restore its Remote Control. Don't do any work — just reply "NeverDownPC restored Remote Control".`
+   - 일본어: `[NeverDownPC Remote Control 復旧] NeverDownPCがこのセッションのRemote Controlを復旧するために起こしました。作業はせず、「NeverDownPCがRemote Controlを復旧」とだけ返信してください。`
+   - 그 밖의 언어: 영어 글의 대괄호 표시 `[NeverDownPC Remote Control restore]`는 **글자 그대로 두고**(NeverDownPC가 이 표시로 「NeverDownPC가 살림」을 셈), 뒤 문장과 답할 말(「NeverDownPC가 Remote Control 복구함」과 같은 뜻)만 그 언어로 옮긴다.
+4. 결과를 세션마다 한 줄로(「✓ 깨움」 또는 「✕ 못 보냄 — PC 앞에서 그 세션에 아무 말이나 보내 주세요」) 보여 주고, **마지막 줄은 꼭** `✓ NeverDownPC가 세션 N개의 Remote Control을 복구했어요.` (영어: `✓ NeverDownPC restored Remote Control for N session(s).` · 일본어: `✓ NeverDownPCがN件のセッションのRemote Controlを復旧しました。` · 그 밖의 언어는 같은 뜻으로) (N = 깨운 수)
+5. 파일을 읽거나 고치거나 명령을 실행하지 않는다. 깨운 세션에서 답(「NeverDownPC가 Remote Control 복구함」 · 옛 판의 「확인」·"OK"도)이 오면 더 보내지 않는다.
 
 ## 로그인 풀린 세션 다시 시도
 사용자 메시지(앞에 「[NeverDownPC 도우미]」 표시가 붙을 수 있음)에 「[NeverDownPC 로그인 다시 시도]」 표시와 「NeverDownPC: 로그인 풀린 세션 다시 시도해 줘」(영어: "[NeverDownPC login retry]" · "NeverDownPC: retry the sessions stopped by login expiry")가 있을 때만 한다(폰 앱 홈 「Claude 로그인이 풀렸어요 › Claude로 다시 시도」 — 2026-11-25). 로그인이 만료돼 멈춘 세션은 Claude 앱의 로그인이 살아 있으면 새 말을 받을 때 열쇠를 다시 받아 이어질 수 있다. **로그인 열쇠·코드는 절대 읽거나 다루지 않는다.**
