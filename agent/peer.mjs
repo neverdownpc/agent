@@ -74,6 +74,8 @@ export function sessionLive(localId, dir = path.join(os.homedir(), ".claude", "s
 // 1분마다 본 결과로 「잠듦」 세기 — 두 번 연달아 꺼져 있어야 잠듦(앱이 막 다시 켜지는 중일 수 있어서) · 모르면(null) 그대로
 export const asleepStep = (n, live) => (live === true ? 0 : live === false ? (n | 0) + 1 : n | 0);
 export const isAsleep = (n) => (n | 0) >= 2;
+// 저절로 살리기 전에: 도우미가 꺼져 있으면 wait(시도도 실패 셈도 안 함 — 깨어나면 다시) · 꺼졌던 표시가 있는데 지금 켜져 있으면 wake(셈 비우고 다시) · 그 밖엔 go · 모르면(null) go
+export const helperGate = (live, asleepMark) => (live === false ? "wait" : live === true && asleepMark ? "wake" : "go");
 export const sentOk = (out) => /^\s*SENT\b/m.test(String(out || "")) && !/^\s*FAILED\b/m.test(String(out || ""));
 // 보내기 — cwd는 NeverDownPC 전용 빈 폴더(이 폴더의 세션은 NeverDownPC 기록·알림에서 뺌)
 export function peerDir(dataDir) { const d = path.join(dataDir, "peer"); try { fs.mkdirSync(d, { recursive: true }); } catch {} return d; }
