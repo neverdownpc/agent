@@ -1,5 +1,5 @@
 {
- "version": "20261206T0447",
+ "version": "20261207T1137",
  "files": {
   "agent.mjs": "cfab90381b68cc1fc1454d26691295f12f181f72a5b16e49d67ca2009b42ad02",
   "store.mjs": "40ea1a026b7b92a8508f7747d2371d6b9f5cc44d64449fc535d687291a762c1a",
@@ -69,12 +69,6 @@
   "SKILL.md": "4c709bcb0c20830faf18464639780963a059a107cff06e405c98d588ce94b286",
   "MANUAL.md": "e0e5c14de50e979145e5f6aa7459fadb01edb694842b35e4bd2a2f1ad999352f",
   "MANUAL.en.md": "923c80cfcd18832ec6f124f5099a36d133212f689db03deb3de0ce99702f6bb5"
- },
- "stage": {
-  "until": "2026-12-07T01:24:55.276Z",
-  "devs": [
-   "c9a146fb015c9467"
-  ]
  },
  "backupPub": {
   "x": "INLs_COc2x-Y3K_K2mAIgtXLN9B9aPgen2FvyWYC4Xs",
