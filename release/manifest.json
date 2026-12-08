@@ -1,10 +1,10 @@
 {
- "version": "20261207T1137",
+ "version": "20261208T1233",
  "files": {
-  "agent.mjs": "cfab90381b68cc1fc1454d26691295f12f181f72a5b16e49d67ca2009b42ad02",
+  "agent.mjs": "b5e969c5760c208a194fb1ad7516f3b9b953002cb5f20a0611ff3e50e7f22a6a",
   "store.mjs": "40ea1a026b7b92a8508f7747d2371d6b9f5cc44d64449fc535d687291a762c1a",
   "auto.mjs": "7c84f69d8ad1ff545d1d1aa4b4afc61285a95cf47bf366cb2928eef8c9fe434e",
-  "peer.mjs": "bbde61e3cfc344d9202604299a49c8f3c6ecec1a848ba9f1c2d12d0cf3c41a84",
+  "peer.mjs": "266ef430b18825b4a169c4c55a1fd5af2ce7fe6584507ebfc8d9adad8b7b5a34",
   "powerstop.mjs": "841e948a24b715f793b54c4432ca62431450b8d71a8db33e7b4070100ad6325e",
   "limitwait.mjs": "72f6d44fb372512f25b37162ff6096d5ab75e0ae188dd18b9c47cfe3f699c748",
   "chain.mjs": "e1c6c34fb437e0a4784ecd27e99ae27a3f8d370a25fa471449edf202f0e98404",
@@ -66,9 +66,15 @@
   "procs.ps1": "a04484a36385de4c0ffa249494ff735e97147c7afc272402bf6df2a431901bf8",
   "awake.ps1": "665db0781e6e55fcd4148bd286e6dbc3ca84ed7dcf3b226ef394b35481f5f26a",
   "uninstall.ps1": "8691c314091d10cb728aee405078c5d3bdfa632e6b8f5cd56a94a07c323090b5",
-  "SKILL.md": "4c709bcb0c20830faf18464639780963a059a107cff06e405c98d588ce94b286",
-  "MANUAL.md": "e0e5c14de50e979145e5f6aa7459fadb01edb694842b35e4bd2a2f1ad999352f",
-  "MANUAL.en.md": "923c80cfcd18832ec6f124f5099a36d133212f689db03deb3de0ce99702f6bb5"
+  "SKILL.md": "8b8de20826a17b1c38ac7e7fb6f3700690c11b140ad3eaf7212d19613aa56afe",
+  "MANUAL.md": "7f76d948a24b68479808e196bf39bf4f132b3933617d1e268ff044cd0e7fa5d7",
+  "MANUAL.en.md": "450dc013675521b86e7d58f0e50071894178465505b3629d4166140e93ff9f21"
+ },
+ "stage": {
+  "until": "2026-12-09T12:33:32.184Z",
+  "devs": [
+   "c9a146fb015c9467"
+  ]
  },
  "backupPub": {
   "x": "INLs_COc2x-Y3K_K2mAIgtXLN9B9aPgen2FvyWYC4Xs",

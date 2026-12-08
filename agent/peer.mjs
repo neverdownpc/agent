@@ -75,6 +75,8 @@ export function sessionLive(localId, dir = path.join(os.homedir(), ".claude", "s
 export const asleepStep = (n, live) => (live === true ? 0 : live === false ? (n | 0) + 1 : n | 0);
 export const isAsleep = (n) => (n | 0) >= 2;
 // 저절로 살리기 전에: 도우미가 꺼져 있으면 wait(시도도 실패 셈도 안 함 — 깨어나면 다시) · 꺼졌던 표시가 있는데 지금 켜져 있으면 wake(셈 비우고 다시) · 그 밖엔 go · 모르면(null) go
+// 도우미가 켜져 있나: 번호를 알면 그 세션 그대로 · 잠들었던 표시가 있는데 새 도우미 번호를 아직 모르면(폰에서 새 도우미를 막 연 1분 사이) 「꺼짐」으로 기다림 — 다음 확인에 켜져 있으면 wake로 셈을 비우고 다시(두 번 보내지 않게) · 그 밖엔 모름(null)
+export const helperLiveFor = (localId, liveFn, asleepMark) => (localId ? liveFn(localId) : asleepMark ? false : null);
 export const helperGate = (live, asleepMark) => (live === false ? "wait" : live === true && asleepMark ? "wake" : "go");
 export const sentOk = (out) => /^\s*SENT\b/m.test(String(out || "")) && !/^\s*FAILED\b/m.test(String(out || ""));
 // 보내기 — cwd는 NeverDownPC 전용 빈 폴더(이 폴더의 세션은 NeverDownPC 기록·알림에서 뺌)
