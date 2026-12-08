@@ -434,6 +434,18 @@ export function sessionMovedOn(localId, requestAt) {
   return false;
 }
 // 보관된 세션 번호 묶음(골라서 정리하기 — 줄마다 결과)
+// 보관하지 못한 세션 다시 보기(hb tidy-left) — 제목·폴더·보관됐는지·고정·일하는 중(지금 값만, PC 안에서만)
+export function leftInfo(localIds, now = Date.now()) {
+  const want = new Set(localIds || []), out = new Map();
+  if (!want.size) return [];
+  for (const f of sessionFiles()) {
+    const m = /(local_[\w-]+)\.json$/.exec(f); if (!m || !want.has(m[1])) continue;
+    let j; try { j = JSON.parse(fs.readFileSync(f, "utf8")); } catch { continue; }
+    const ts = turnState(j.lastAssistantCliSessionId || j.cliSessionId);
+    out.set(m[1], { localId: m[1], title: typeof j.title === "string" && j.title.trim() ? j.title.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 60) : null, project: path.basename(String(j.cwd || j.originCwd || "")) || null, archived: !!j.isArchived, starred: !!j.isStarred, busy: ts.state !== "idle" || now - Math.max(j.lastActivityAt || 0, ts.mtime || 0) < 2 * 60e3 });
+  }
+  return [...want].map((id) => out.get(id) || { localId: id, gone: true });
+}
 export function archivedSet(localIds) {
   const want = new Set(localIds || []), out = new Set();
   if (!want.size) return out;

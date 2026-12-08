@@ -24,7 +24,7 @@ NeverDownPC는 고칠 수 있는 건 스스로 고치고, 나머지는 폰에서
 
 여기 있는 코드는 **설치할 때 PC에 들어가는 파일 그대로**예요 — 서명된 설치 묶음과 바이트까지 같아요. 내 컴퓨터에서 도는 것을 한 줄도 빠짐없이 읽어 볼 수 있어요.
 
-판: **0.11.54** · 설치 묶음 `20261208T1329`
+판: **0.11.55** · 설치 묶음 `20261208T1359`
 
 ## 하는 일
 
@@ -43,7 +43,7 @@ NeverDownPC는 고칠 수 있는 건 스스로 고치고, 나머지는 폰에서
 
 ## 내 PC에 있는 것과 같은지 확인하기
 
-판마다 커밋 하나와 꼬리표(`v0.11.54`)가 붙어요. 파일마다 SHA-256 값이 서명된 설치 묶음 목록 <https://neverdownpc.com/dl/manifest.json>에 있어요(서명: `manifest.sig`, `agent/release-pub.json` 열쇠의 ECDSA P-256). 그 목록의 사본은 [`release/`](release/)에 있어요.
+판마다 커밋 하나와 꼬리표(`v0.11.55`)가 붙어요. 파일마다 SHA-256 값이 서명된 설치 묶음 목록 <https://neverdownpc.com/dl/manifest.json>에 있어요(서명: `manifest.sig`, `agent/release-pub.json` 열쇠의 ECDSA P-256). 그 목록의 사본은 [`release/`](release/)에 있어요.
 
 이 폴더에서 PowerShell로:
 

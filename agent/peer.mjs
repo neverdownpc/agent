@@ -113,6 +113,19 @@ export function markPending(dir, id, res, n) {
   try { fs.writeFileSync(PF(dir), JSON.stringify(L)); } catch {}
   return hit;
 }
+// 골라서 정리하기에서 보관하지 못한 세션(PC 안 파일에만 · 24시간) — 회원이 폰에서 「도우미 세션에서 다시 묻기」를 누르면 도우미가 hb tidy-left로 읽고 한 번 물은 뒤 보관
+const LF = (dir) => path.join(dir, "tidy-left.json");
+export const TIDY_LEFT_TTL = 24 * 3600e3;
+export function saveTidyLeft(dir, ids, now = Date.now()) {
+  const L = (ids || []).filter((v) => /^local_[\w-]{8,72}$/.test(v)).slice(0, 40);
+  try { if (L.length) fs.writeFileSync(LF(dir), JSON.stringify({ at: new Date(now).toISOString(), ids: L })); else fs.rmSync(LF(dir), { force: true }); } catch {}
+  return L;
+}
+export function readTidyLeft(dir, now = Date.now()) {
+  let o = null; try { o = JSON.parse(fs.readFileSync(LF(dir), "utf8")); } catch {}
+  if (!o || !Array.isArray(o.ids) || !(now - Date.parse(o.at) < TIDY_LEFT_TTL)) return { at: null, ids: [] };
+  return { at: o.at, ids: o.ids.filter((v) => /^local_[\w-]{8,72}$/.test(v)) };
+}
 export function takeDone(dir, seen) {
   let L = []; try { L = JSON.parse(fs.readFileSync(PF(dir), "utf8")); } catch {}
   return (Array.isArray(L) ? L : []).filter((x) => x && x.done && !seen.has(x.id));
