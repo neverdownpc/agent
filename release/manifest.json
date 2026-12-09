@@ -1,5 +1,5 @@
 {
- "version": "20261208T1516",
+ "version": "20261209T0323",
  "files": {
   "agent.mjs": "f6b192b596c229baa94049ace6f2237410c3c32b9c09620ac4aab0bb7f04d520",
   "store.mjs": "40ea1a026b7b92a8508f7747d2371d6b9f5cc44d64449fc535d687291a762c1a",
@@ -67,15 +67,15 @@
   "awake.ps1": "665db0781e6e55fcd4148bd286e6dbc3ca84ed7dcf3b226ef394b35481f5f26a",
   "uninstall.ps1": "8691c314091d10cb728aee405078c5d3bdfa632e6b8f5cd56a94a07c323090b5",
   "SKILL.md": "e66e4209bdfd9140fb55b683d5d63b704109b8f6c4a027ca76e9b4fed3bd9e1c",
-  "MANUAL.md": "3a207b0f87f4df20f2c9dfa4240f6cb3ac78bf16e9aceb37b85bf91f55fbd06d",
-  "MANUAL.en.md": "07a8041f320a5cd5dadce5a60fb267d023bfcd48e0c40e5ab29fb6db1f6de0cd"
+  "MANUAL.md": "12638b85fca591583144763b1dc6ea41fbdde4393646579c2e63aac36344bd50",
+  "MANUAL.en.md": "5c418c61b625fd0eb6296ddd92ff1faa2962258e5524504ce5453840b7dce775"
  },
  "boot": {
   "i.ps1": "e255feb9953e440cc869ecac42e671b4b3ad2e1eb4fb0f7b8d1aaf56ca372818",
   "install-text.json": "75a85f47f44d7375e565bce23f62e97dad500376c49a82030706e121fa3ad7f3"
  },
  "stage": {
-  "until": "2026-12-09T15:16:54.849Z",
+  "until": "2026-12-10T03:23:51.041Z",
   "devs": [
    "c9a146fb015c9467"
   ]
