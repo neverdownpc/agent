@@ -122,10 +122,14 @@ export function parseReset(s, now = Date.now()) {
 export function parseCliUsage(text, now = Date.now()) {
   const out = {};
   for (const line of String(text || "").split(/\r?\n/)) {
-    const m = /^\s*Current (session|week \(all models\))\s*:\s*<?\s*(\d{1,3})% used(?:\s*[·•|,-]\s*resets\s+(.+?))?\s*(?:\([^)]*\))?\s*$/i.exec(line);
+    // 줄 모양: 「Current session: 7% used · 17m of 5h · resets Dec 10, 2:59am (Asia/Seoul)」 — 가운데 칸은 판마다 더해지기도 해서 %와 「resets …」만 따로 찾음
+    const m = /^\s*Current (session|week \(all models\))\s*:\s*(.*)$/i.exec(line);
     if (!m) continue;
+    const p = /^<?\s*(\d{1,3})\s*% used\b/i.exec(m[2]), full = !p && /^limit reached\b/i.test(m[2]);
+    if (!p && !full) continue;
+    const r = /(?:^|[·•|,-])\s*resets\s+(.+?)\s*(?:\([^)]*\))?\s*$/i.exec(m[2]);
     const k = /session/i.test(m[1]) ? "five" : "week";
-    if (!out[k]) out[k] = { pct: Math.max(0, Math.min(100, Number(m[2]))), reset: m[3] ? parseReset(m[3], now) : null };
+    if (!out[k]) out[k] = { pct: full ? 100 : Math.max(0, Math.min(100, Number(p[1]))), reset: r ? parseReset(r[1], now) : null };
   }
   return out.five || out.week ? out : null;
 }

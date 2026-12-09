@@ -53,7 +53,8 @@ export function autoNote(mem, act, res, now, extra = null) {
   const day = dayKey(now);
   const m = mem && mem.day === day ? { day, n: { ...(mem.n || {}) }, fails: { ...(mem.fails || {}) }, stop: { ...(mem.stop || {}) }, told: { ...(mem.told || {}) } } : { day, n: {}, fails: {}, stop: {}, told: {} };
   const nums = (act === "claude_tidy" || act === "mem_close") && extra ? Object.fromEntries((act === "mem_close" ? ["n", "ramMb"] : ["ses", "ramMb"]).filter((k) => Number.isFinite(Number(extra[k]))).map((k) => [k, Math.max(0, Math.round(Number(extra[k])))])) : {}; // 끝난 세션 보관: 보관한 개수·되찾은 MB만
-  const ev = (r) => ({ src: "homebase", t: new Date(now).toISOString(), kind: "auto_done", id: "auto:" + act + "@" + new Date(now).toISOString().slice(0, 16) + ":" + r, detail: { a: act, r, ...(r === "ok" ? nums : {}) } });
+  const by = extra && extra.by === "phone" ? { by: "phone" } : {}; // 폰에서 눌러 PC 도우미가 바로 한 것(저절로 살리기와 같은 셈 · 표시 하나만)
+  const ev = (r) => ({ src: "homebase", t: new Date(now).toISOString(), kind: "auto_done", id: "auto:" + act + "@" + new Date(now).toISOString().slice(0, 16) + ":" + r + (by.by ? ":p" : ""), detail: { a: act, r, ...(r === "ok" ? nums : {}), ...by } });
   const out = [];
   if (res === "limit") { if (!m.told[act]) { m.told[act] = true; out.push(ev("limit")); } return { mem: m, events: out }; }
   m.n[act] = (m.n[act] || 0) + 1;
@@ -84,6 +85,17 @@ export function newlyBad(prevItems, items) {
   const bad = (L) => new Set((L || []).filter((i) => i && NEED_KEYS.includes(i.key) && i.status === "bad").map((i) => i.key));
   const p = bad(prevItems), n = bad(items);
   return [...n].filter((k) => !p.has(k));
+}
+
+// ── 살리기 바로 하기: 폰에서 서명해 누른 것만 · 정해 둔 6가지 · PC 도우미가 저절로 살리기와 같은 부탁(auto-pending)으로 함 · AI는 요청 못 함 ──
+// now_limit 한도 풀림 이어서 · now_power 다시 켜진 뒤 이어서 · now_login 로그인 풀린 세션 다시 시도 · now_rc Remote Control 복구 · now_sched_<작업 id> 놓친 예약 작업 · now_rerun 한도로 헛돈 예약 작업
+const NOW_MAP = { now_limit: ["claude_limit", "limit"], now_power: ["claude_power", "power"], now_login: ["claude_login", "login"], now_rc: ["claude_rc", "rc"], now_rerun: ["claude_sched", "rerun"] };
+export const NOW_SCHED_RE = /^now_sched_([\w.-]{1,40})$/;
+export function nowOf(action) {
+  const a = String(action || "");
+  if (Object.hasOwn(NOW_MAP, a)) return { act: NOW_MAP[a][0], kind: NOW_MAP[a][1] };
+  const m = NOW_SCHED_RE.exec(a);
+  return m ? { act: "claude_sched", kind: "sched", task: m[1] } : null;
 }
 
 // ── 도우미에게 바로 묻기: 폰은 질문 번호만 서명해 보냄(ask_<코드>) → PC가 정해 둔 글을 만들어 부탁 목록에 넣음 · 숫자는 도우미가 PC에서 hb로 직접 읽음 ──
