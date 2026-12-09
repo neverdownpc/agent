@@ -1,7 +1,7 @@
 {
- "version": "20261209T2058",
+ "version": "20261209T2126",
  "files": {
-  "agent.mjs": "c994604cf0fbc22579d87a3522ac2f4ad9995ebdeaff70b0a1daf6dd44e21bc0",
+  "agent.mjs": "11fc09e85b38932ee867817aaac92a76546fde6e1764d9fd57809ef894fc7aad",
   "store.mjs": "40ea1a026b7b92a8508f7747d2371d6b9f5cc44d64449fc535d687291a762c1a",
   "auto.mjs": "a3a33ed145c41cecfd5ae00bac50528f1036f43c0214ac0d5b6403c041685138",
   "peer.mjs": "b45f1fb5cd51c7af0ee6c671f6002da45e97ffeef101585ab501203dbfd39ac1",
@@ -75,7 +75,7 @@
   "install-text.json": "75a85f47f44d7375e565bce23f62e97dad500376c49a82030706e121fa3ad7f3"
  },
  "stage": {
-  "until": "2026-12-10T20:58:26.696Z",
+  "until": "2026-12-10T21:26:29.167Z",
   "devs": [
    "c9a146fb015c9467"
   ]
