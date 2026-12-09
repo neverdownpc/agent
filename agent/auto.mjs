@@ -101,8 +101,13 @@ export function nowOf(action) {
 // ── 도우미에게 바로 묻기: 폰은 질문 번호만 서명해 보냄(ask_<코드>) → PC가 정해 둔 글을 만들어 부탁 목록에 넣음 · 숫자는 도우미가 PC에서 hb로 직접 읽음 ──
 const G_K = ["ram", "cpu", "power", "psu", "ssd", "net", "gpu", "any"], G_H = [1, 24, 168, 720];
 export const ASK_CK = ["agent_task", "relay", "hooks", "phone_keys", "push", "codex_remote", "rc_awake", "rc_new_sessions", "rc_serve", "rc_server", "codex_awake", "codex_launch", "headless", "hibernate_ac", "screen_ac", "sleep_ac", "ssd_health", "wifi_power", "wired", "auto_logon", "bios", "bios_rtc", "claude_startup", "update_hours", "usage_login"];
-export const ASK_CODES = [...G_K.flatMap((k) => G_H.map((h) => "g_" + k + "_" + h)), "pf_all", "pf_mem", "pf_parts", "hq_2", "hq_3", "hq_4", "cb", ...ASK_CK.map((k) => "ck_" + k)];
-export const askCodeOf = (action) => { const m = /^ask_([\w]{2,40})$/.exec(String(action)); return m && ASK_CODES.includes(m[1]) ? m[1] : null; };
+// 앱 카드의 질문(링크 대신 폰 서명): 메모리·디스크·내 프로그램·정리 다시 묻기·되돌리기 — 글은 PC가 만들고 폰은 번호만 · 주간 요약은 그 주 월요일 날짜(wk_YYYYMMDD)
+export const ASK_FIX = ["mem_ai", "mem_room", "mem_ssd", "mem_tidy", "mem_tidy_rec", "disk_fast", "disk_grow", "prog_why", "tidy_left", "tidy_undo", "disk_undo"];
+export const ASK_CODES = [...G_K.flatMap((k) => G_H.map((h) => "g_" + k + "_" + h)), "pf_all", "pf_mem", "pf_parts", "hq_2", "hq_3", "hq_4", "cb", ...ASK_CK.map((k) => "ck_" + k), ...ASK_FIX];
+export const ASK_WK_RE = /^wk_(\d{4})(\d{2})(\d{2})$/;
+// 주간 번호: 있는 날짜 · 400일 안 · 앞날 아님
+export function askWkOk(code, now = Date.now()) { const m = ASK_WK_RE.exec(String(code)); if (!m) return false; const t = Date.UTC(+m[1], +m[2] - 1, +m[3]), d = new Date(t); if (d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) return false; return t <= now + 86400e3 && now - t < 400 * 86400e3; }
+export const askCodeOf = (action) => { const m = /^ask_([\w]{2,40})$/.exec(String(action)); return m && (ASK_CODES.includes(m[1]) || askWkOk(m[1])) ? m[1] : null; };
 const PER = { ko: { 1: "1시간", 24: "24시간", 168: "7일", 720: "30일" }, en: { 1: "1 hour", 24: "24 hours", 168: "7 days", 720: "30 days" } };
 const GK = {
   ko: { ram: "RAM이 많이 찼던 때가 괜찮은지", cpu: "CPU가 잠깐 튄 때가 괜찮은지", power: "CPU 전력이 설계 한계를 넘은 때가 괜찮은지", psu: "전원 여유가 줄어든 때가 괜찮은지", ssd: "SSD가 경고 온도를 넘은 때가 괜찮은지", net: "네트워크가 자주 끊긴 까닭", gpu: "그래픽(GPU)을 많이 쓴 때가 괜찮은지", any: "눈여겨볼 게 있는지" },
@@ -112,6 +117,11 @@ const PF = { ko: { all: "전체 진단", mem: "메모리·그래픽(BIOS) 설정
 const HQ = {
   ko: { 2: "폰 알림이 안 와요. 원인을 확인해 줘.", 3: "Remote Control이 자꾸 끊겨요. 왜 그런지, 어떻게 하면 되는지 알려 줘.", 4: "정전이나 윈도 업데이트로 다시 켜지면 이 PC가 저절로 돌아오는지 점검해 줘." },
   en: { 2: "Phone notifications aren't arriving. Please find out why.", 3: "Remote Control keeps dropping. Tell me why and what to do.", 4: "Check whether this PC comes back on its own after a power cut or a Windows Update restart." },
+};
+// 앱 카드 질문 글 — 앱이 링크로 채우던 글과 같은 말(앱이 본 숫자 대신 도우미가 hb로 직접 읽음)
+const FIX = {
+  ko: { mem_ai: "NeverDownPC: 쓸모없이 잡아먹는 프로그램 정리해 줘. hb waste로 이름까지 보여 주고, 내가 고른 것만 닫아 줘. 닫은 뒤엔 결과를 남겨 줘.", mem_room: "NeverDownPC: 메모리 부족 확인해 줘. hb waste로 이름까지 보여 주고, 내가 고른 것만 닫아 줘. 닫은 뒤엔 결과를 남겨 줘.", mem_ssd: "NeverDownPC: SSD가 뜨거운 까닭 봐 줘. 그때 작업 탓인지 자리·통풍 탓인지 봐 줘. 설정은 바꾸지 말고 안내만.", mem_tidy: "NeverDownPC: 메모리 정리해 줘. hb waste로 세 묶음(끝난 세션 · 남은 프로그램 · 브라우저)을 보여 주고, 내가 고른 것만 정리해 줘. 끝나면 결과를 남겨 줘.", mem_tidy_rec: "NeverDownPC: 메모리 정리해 줘 — 추천대로. hb waste로 세 묶음을 보여 주고, 추천(◎)대로 정리할지 한 번 물어봐 줘. 끝나면 결과를 남겨 줘.", disk_fast: "NeverDownPC: 디스크가 빠르게 차고 있어. 무엇이 커지는지 봐 줘. (hb disk)", disk_grow: "NeverDownPC: 디스크에서 무엇이 늘었는지 봐 줘. (hb disk)", prog_why: "NeverDownPC: 내 프로그램 중 신호가 끊긴 것이 이 PC에서 왜 멈췄는지 같이 봐 줘 — 마지막 신호 시각은 NeverDownPC 도구 base_agents의 내 프로그램 칸에 있어. 고치는 건 내가 「해 줘」 할 때만.", tidy_left: "NeverDownPC: 메모리 정리해 줘 — 「골라서 정리하기」에서 보관하지 못한 세션만 (hb tidy-left)", tidy_undo: "NeverDownPC: 방금 앱에서 「골라서 정리하기」로 보관한 세션을 보관함에서 다시 열어 줘", disk_undo: "NeverDownPC: 앱에서 압축 보관한 Claude 대화 기록을 되돌려 줘(hb disk-restore)" },
+  en: { mem_ai: "NeverDownPC: clean up wasteful programs. Show them with names using hb waste and close only the ones I pick. Save the result afterwards.", mem_room: "NeverDownPC: check low memory. Show what's using it with names using hb waste and close only the ones I pick. Save the result afterwards.", mem_ssd: "NeverDownPC: find out why the SSD is hot — whether it was the work at the time or placement and airflow. Don't change settings, just guide me.", mem_tidy: "NeverDownPC: clean up memory. Show the three groups (finished sessions · leftover programs · browser) with hb waste and clean up only what I pick. Save the result when done.", mem_tidy_rec: "NeverDownPC: clean up memory — as recommended. Show the three groups with hb waste and ask me once whether to clean up the recommended (◎) ones. Save the result when done.", disk_fast: "NeverDownPC: the disk is filling up fast. Check what's growing. (hb disk)", disk_grow: "NeverDownPC: check what has been growing on the disk. (hb disk)", prog_why: "NeverDownPC: one of my programs stopped sending its signal — help me see why it stopped on this PC. The last signal times are in the my-programs part of the NeverDownPC tool base_agents. Only fix things when I say \"do it\".", tidy_left: "NeverDownPC: clean up memory — only the sessions “Pick what to clean up” couldn't archive (hb tidy-left)", tidy_undo: "NeverDownPC: reopen the sessions I just archived with “Pick what to clean up” in the app (restore from Archived)", disk_undo: "NeverDownPC: restore the Claude conversation logs I archived from the app (hb disk-restore)" },
 };
 // 질문 글(PC 말로) — 앞에 「[NeverDownPC 도우미]」(도우미 스킬이 받는 표시)
 export function askText(code, lang = "ko") {
@@ -124,6 +134,9 @@ export function askText(code, lang = "ko") {
   const h = /^hq_([234])$/.exec(code);
   if (h) return (L === "ko" ? "[NeverDownPC 도우미] " : "[NeverDownPC helper] ") + HQ[L][h[1]] + tail;
   if (code === "cb") return L === "ko" ? "NeverDownPC 점검: 「꺼진 뒤 스스로 돌아오기」 같이 하자. (`hb checks`로 남은 칸을 보고 NeverDownPC 도우미 스킬대로 차례로 안내해 줘)" : "NeverDownPC checklist: let's finish \"Coming back on its own after shutdown\" together. (Check the remaining steps with `hb checks` and guide me through them per the NeverDownPC helper skill)" + tail;
+  if (Object.hasOwn(FIX.ko, code)) return (L === "ko" ? "[NeverDownPC 도우미] " : "[NeverDownPC helper] ") + FIX[L][code] + tail;
+  const w = ASK_WK_RE.exec(code);
+  if (w && askWkOk(code)) { const day = `${w[1]}-${w[2]}-${w[3]}`; return L === "ko" ? `[NeverDownPC 도우미] ${day}(월)부터 7일 주간 요약을 같이 봐 줘 — NeverDownPC 도구(base_events·base_trend)와 \`hb trend 168\`로 그 주의 끊김·멈춤·한도·살린 것을 찾고, 그 시각 이 PC에서 하던 작업(세션·예약 작업 기록)과 맞춰서 「시각 · 무슨 일 · 그때 하던 작업 · 그래서 할 것」 표로 알려 줘. 되풀이되는 패턴부터.` : `[NeverDownPC helper] Go over the weekly summary for the 7 days from ${day} (Mon) with me — use the NeverDownPC tools (base_events · base_trend) and \`hb trend 168\` to find that week's drops, stops, limits and rescues, match them with what this PC was doing then (session and scheduled-task records), and give me a table of “time · what happened · what was running · what to do”. Start with repeating patterns.${tail}`; }
   const c = /^ck_([a-z_]+)$/.exec(code);
   if (c && ASK_CK.includes(c[1])) return L === "ko" ? `NeverDownPC 점검: 이 항목(${c[1]}) 같이 하자. (NeverDownPC 도우미 스킬대로 이 항목만 차례로 안내해 줘)` : `NeverDownPC checklist: let's do this item (${c[1]}) together. (Guide me through just this item per the NeverDownPC helper skill)${tail}`;
   return null;

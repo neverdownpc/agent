@@ -211,6 +211,14 @@ Auto-update: every 6 hours it checks for a new version, verifies signature and h
   - If it can't: when the PC is offline you see "Your PC is offline — can't do it now · Nothing was sent" + "Claude로 직접 하기 ›" ("do it with Claude directly", which opens the Claude app as before) · when the helper is asleep, wake it with "Wake the helper" on Home, then tap again.
   - Older PCs, PCs without a helper session, and ChatGPT-only PCs keep the link that opens the Claude app.
 
+### Question buttons — Ask the helper (0.11.58)
+- The question buttons on app cards (weekly summary · coming back on its own · checklist items · performance tips · "Ask the helper" on memory and disk alerts · what grew · why my program stopped · "Ask again" / "Undo archive" / "Undo the archive" after cleanup) also become a single **"Ask the helper"** that **doesn't open the Claude app** when the PC runs a new version and has a helper session. The phone signs and sends only a question number (for the weekly summary, that week's Monday date), and the PC builds the same question from its own records and puts it in the helper session → "PC picking it up → helper answering → The helper answered · See the answer ›". "See the answer ›" opens the helper session without any text, so there's no red warning.
+  - No text or names (program names, session titles) go to the server. AI can't request these questions.
+  - On PCs with in-app chat on, read-only questions (weekly summary, performance, SSD, disk, my programs, checklist guidance) go straight to the chat. Things the helper does — cleaning up, closing, undoing — go to the helper session.
+  - If it can't send (PC offline): "Nothing was sent" + "Claude로 직접 하기 ›" (opens the Claude app as before). Older PCs, no helper, an asleep helper and ChatGPT-only PCs keep today's link. "Add a signal line to my program" needs the name and the exact line, so it stays a link.
+- **Text you write yourself** (writing to the helper · a note added to the usage graph): with a helper session, "Copy and open the helper session" copies your text and opens that session without text. Paste it in the Claude app and tap ↑ (pasted text doesn't get the red warning). PCs with in-app chat on use the chat as before.
+- Waking the helper · creating the helper session for the first time · "Leave it to Claude" for connecting a PC still need to open the Claude app, so they stay links (with the one-time explanation sheet).
+
 ### Remote Control restore
 - **Three recoveries after a power cut**:
   - ① **“Last seen” while offline**: while the PC is out of touch, Home “My AI” and the AI tab show a grey “Last seen · time” — instead of “OK”/“Working” tags, “Was working · time”. Top chips: “✕ PC · – AI status unknown”.
