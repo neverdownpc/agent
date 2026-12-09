@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { codexLimitText, CX_LIMIT_RE } from "./plans.mjs";
 
 const [home, namesArg] = process.argv.slice(2);
 const names = namesArg === "--names";
@@ -31,6 +32,18 @@ if (st) {
 // Codex가 적은 기록 경로가 윈도 긴 경로 모양(\\?\C:\...)일 때가 있음 — 같은 이 PC 안 경로로 바꿈(네트워크 경로 \\?\UNC\·\\서버\는 그대로 두어 아래에서 거름)
 for (const t of out.threads) if (typeof t.rollout_path === "string" && /^\\\\\?\\[A-Za-z]:\\/.test(t.rollout_path)) t.rollout_path = t.rollout_path.slice(4);
 const th = open(path.join(home, latest(/^thread_history_(\d+)\.sqlite$/) || "-"));
+// 마지막 한도 오류(7일 창과 상관없이 — 무료 한도는 몇 주씩 감): 그 차례 시각 + 오류 글에서 뽑은 풀리는 시각·「Plus로 올리라」 여부만 내보냄(글은 안 내보냄)
+//   그 뒤 정상으로 끝난 차례가 있으면 한도가 풀린 것 → 안 내보냄
+if (th) {
+  try {
+    const rows = th.prepare("select started_at, completed_at, error_json from thread_turns where error_json is not null order by started_at desc limit 20").all();
+    const r = rows.find((x) => CX_LIMIT_RE.test(String(x.error_json || "")));
+    if (r) {
+      const at = Number(r.completed_at || r.started_at) * 1000, okAfter = th.prepare("select count(*) n from thread_turns where started_at > ? and error_json is null and completed_at is not null").get(Number(r.started_at)).n;
+      if (!okAfter && Number.isFinite(at)) { const L = codexLimitText(String(r.error_json).slice(0, 4000), at); out.lim = { since: at, until: L.until, plus: L.plus }; }
+    }
+  } catch {}
+}
 if (th && out.threads.length) {
   const c = cols(th, "thread_turns");
   const want = pick(c, ["thread_id", "turn_id", "status", "error_json", "started_at", "completed_at"]);
@@ -38,7 +51,6 @@ if (th && out.threads.length) {
     const q = th.prepare(`select ${want.join(",")} from thread_turns where thread_id = ? order by started_at desc limit 3`);
     for (const t of out.threads) { try { out.turns[t.id] = q.all(t.id).map((r) => ({ ...r, error_json: r.error_json ? String(r.error_json).slice(0, 2000) : null })); } catch {} }
   }
-  th.close();
 }
 // 대화마다 마지막 승인 방식: 대화 기록(jsonl) 끝 256KB에서 마지막 turn_context의 approval_policy·approvals_reviewer·권한 묶음 이름만(2026-11-26)
 const SESS = [path.resolve(home, "sessions") + path.sep, path.resolve(home, "archived_sessions") + path.sep]; // 보관한 대화도 같은 Codex 폴더 안
@@ -136,5 +148,18 @@ if (cx) {
   const rw = pick(rc, ["thread_id", "automation_id", "status", "created_at", "updated_at"]);
   if (rw.includes("automation_id")) { try { out.runs = cx.prepare(`select ${rw.join(",")} from automation_runs order by created_at desc limit 60`).all(); } catch {} }
   cx.close();
+}
+// 예약 작업 대상 대화의 마지막 차례(시작 시각 · 한도·로그인으로 끝났는지 종류만) — 「마지막 실행 시각」만 바뀌고 대화엔 새 차례가 없으면 실제로 안 돈 것(한도로 건너뜀)
+if (th) {
+  out.tt = {};
+  try {
+    const q = th.prepare("select started_at, error_json from thread_turns where thread_id = ? order by started_at desc limit 1");
+    for (const a of out.autos) {
+      const id = a && a.target_thread_id; if (!id || out.tt[id]) continue;
+      const r = q.get(String(id)), e = r && r.error_json ? String(r.error_json) : "";
+      out.tt[id] = r ? { at: Number(r.started_at) * 1000, ...(e ? { err: CX_LIMIT_RE.test(e) ? "limited" : /unauthori[sz]ed|401|auth|login|token.?expired|refresh_?token/i.test(e) ? "login" : "error" } : {}) } : { at: null };
+    }
+  } catch {}
+  th.close();
 }
 process.stdout.write(JSON.stringify(out));

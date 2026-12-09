@@ -86,13 +86,25 @@ export function codexSessions(raw, appRunning, now = Date.now(), names = false) 
   return out.slice(0, 12);
 }
 
+// 한도: 마지막 한도 오류(codex-read lim — 7일 창 밖이어도) → { since, until?, plus } · 풀리는 시각이 지났거나 시각을 모르는 채 31일이 지나면 없음
+export function codexLimit(raw, now = Date.now()) {
+  const l = raw && raw.lim;
+  if (!l || !Number.isFinite(Number(l.since))) return null;
+  const since = Number(l.since), until = Number.isFinite(Number(l.until)) && Number(l.until) > 0 ? Number(l.until) : null;
+  if (until ? until <= now : now - since > 31 * 86400e3) return null;
+  return { since: iso(since), ...(until ? { until: iso(until) } : {}), ...(l.plus === true ? { plus: true } : {}) };
+}
+
 // 예약 작업: DB의 다음 「원래 시각」(next_run_nominal_at)·마지막 실행(last_run_at)으로 판단 — 지난 결과는 mem에 기억(원래 시각이 넘어가면 DB에서 사라져서)
 //   ① 원래 시각이 지나고 15분 넘게 실행이 없으면 「안 돌았음」(앱 꺼짐·PC 잠듦)
 //   ② 원래 시각이 앞으로 넘어갔는데 마지막 실행이 그 앞 시각보다 이르면 그 앞 시각을 「안 돌았음」
 //   ③ 돌았으면 「돌았음」(+ 그 대화 차례가 한도·로그인으로 끝났으면 limited·login)
+//      대상 대화가 있는 작업은 그 대화에 실행 시각 뒤 새 차례가 생겼을 때만 「돌았음」 — 마지막 실행 시각만 바뀌고 새 차례가 없으면
+//      한도 중이면 「한도로 못 함」(+ 풀리는 시각) · 아니면 「돌았는지 모름」(unknown — 놓침 알림 안 보냄)
 export function codexSched(raw, mem, sessions, events, appOffSince, now = Date.now(), names = false) {
   const out = [], next = {};
   const sess = Object.fromEntries((sessions || []).map((s) => [s.id, s]));
+  const lim = codexLimit(raw, now), tt = raw && raw.tt && typeof raw.tt === "object" ? raw.tt : null;
   for (const a of (raw && raw.autos) || []) {
     const id = cleanId(a && a.id); if (!id) continue;
     const on = String(a.status || "ACTIVE").toUpperCase() === "ACTIVE";
@@ -102,6 +114,12 @@ export function codexSched(raw, mem, sessions, events, appOffSince, now = Date.n
     const outcome = (forMs) => {
       if (lastRun && lastRun >= forMs - EARLY_MS) { // 원래 시각보다 일찍 돌기도 함(실제: 02:00 → 01:57:22)
         const th = a.target_thread_id ? sess[cleanId(a.target_thread_id)] : null;
+        const tx = tt && a.target_thread_id ? tt[a.target_thread_id] : null;
+        if (tx && !(Number(tx.at) >= forMs - EARLY_MS)) { // 대상 대화에 새 차례가 없음 — 실제로 안 돎
+          const limAt = lim && Date.parse(lim.since) <= Math.max(forMs, lastRun) + 60e3;
+          return limAt ? { for: iso(forMs), result: "limited", at: iso(lastRun), ...(lim.until ? { until: lim.until } : {}) } : { for: iso(forMs), result: "unknown", at: iso(lastRun) };
+        }
+        if (tx && (tx.err === "limited" || tx.err === "login") && !(th && th.state === "running")) return { for: iso(forMs), result: tx.err, at: iso(lastRun), ...(tx.err === "limited" && lim && lim.until ? { until: lim.until } : {}) };
         const res = th && th.at && Date.parse(th.at) >= forMs - EARLY_MS && (th.state === "limited" || th.state === "login") ? th.state : th && th.state === "running" && Date.parse(th.at) >= forMs - EARLY_MS ? "running" : "ran";
         return { for: iso(forMs), result: res, at: iso(lastRun), ...(res === "ran" ? { late: Math.max(0, Math.round((lastRun - forMs) / 60000)) } : {}) };
       }
@@ -116,7 +134,8 @@ export function codexSched(raw, mem, sessions, events, appOffSince, now = Date.n
       else if (on && now >= nominal && (!last || Date.parse(last.for) < nominal)) last = { for: iso(nominal), result: "due" };
       else if (last && last.result === "due" && Date.parse(last.for) >= nominal) last = null;
     }
-    if (last && last.result === "running") { const o = outcome(Date.parse(last.for)); if (o.result !== "missed") last = o; } // 돌던 것 → 끝난 결과로
+    if (last && (last.result === "running" || (last.result === "unknown" && now - Date.parse(last.for) < 3 * 3600e3))) { const o = outcome(Date.parse(last.for)); if (o.result !== "missed") last = o; }
+    else if (last && last.result === "ran" && tt && a.target_thread_id && tt[a.target_thread_id] && last.for) { const o = outcome(Date.parse(last.for)); if (o.result === "limited" || o.result === "unknown") last = o; } // 옛 판이 「돌았음」으로 기억한 것도 대화에 새 차례가 없으면 바로잡음 // 돌던 것 → 끝난 결과로 · 「모름」은 3시간 안 다시 봄(대화 기록이 조금 늦게 써지기도 함)
     const s = { id, on, kind: "cron", app: "codex" };
     if (on && Number.isFinite(nextAt) && nextAt > now) s.next = iso(nextAt);
     if (names) { const n = nm(a.name); if (n) s.name = n; }
