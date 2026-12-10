@@ -31,6 +31,8 @@ export function sealBody(body0, dk, devId) {
     }
     for (const x of Array.isArray(ag.sched) ? ag.sched : []) if (x && typeof x === "object") { if (x.id) x.id = T(x.id); if (x.name) x.name = T(x.name); }
     if (ag.codex && Array.isArray(ag.codex.sessions)) for (const s of ag.codex.sessions) if (s && typeof s === "object") { if (s.project) s.project = T(s.project); if (s.title) s.title = T(s.title); if (s.task) s.task = T(s.task); }
+    if (ag.antigravity && Array.isArray(ag.antigravity.sessions)) for (const s of ag.antigravity.sessions) if (s && typeof s === "object" && s.project) s.project = T(s.project);
+    if (ag.antigravity && Array.isArray(ag.antigravity.sched)) for (const x of ag.antigravity.sched) if (x && typeof x === "object") { if (x.id) x.id = T(x.id); if (x.name) x.name = T(x.name); }
     if (ag.progs && ag.progs.pings && typeof ag.progs.pings === "object") { const p = {}; for (const [k, v] of Object.entries(ag.progs.pings)) p[T(k)] = v; ag.progs.pings = p; }
   }
   for (const e of Array.isArray(body.events) ? body.events : []) {

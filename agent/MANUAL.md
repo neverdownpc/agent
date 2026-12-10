@@ -413,6 +413,15 @@ everdownpcSKILL.md` |
 - 이 절을 쓸 때 못 하던 것(지금은 됨): Codex 사용량 %는 아래 「AI 플랜 · Codex 사용량」, Codex의 Remote connections(폰 연결)는 「ChatGPT 폰 연결 끊김 알림」에서 봐요. Codex 앱은 윈도를 켤 때 저절로 켜지지 않아요 — 24시간 돌리려면 PC 앞에서 시작 프로그램에 넣거나, 꺼졌을 때 폰에서 다시 켜기.
 - 제대로 도나: `%USERPROFILE%\.homebase\codex-sched.json`에 작업마다 지난 원래 시각·결과가 남아요. agent.log에 `codex read` 오류가 있으면 Codex 판이 바뀌어 기록 모양이 달라진 것 — 읽는 칸은 `agent/codex-read.mjs`(state_<n>.sqlite threads · thread_history_<n>.sqlite thread_turns · sqlite/codex.db automations·automation_runs). node 22.12에선 `--experimental-sqlite`로 따로 띄워 읽어요.
 
+### Antigravity(구글) 지켜보기 (0.11.61)
+- **구글 Antigravity CLI(`agy`)가 깔린 PC에만** 생겨요(`%USERPROFILE%\.gemini\antigravity-cli\conversations` 폴더가 있을 때 · GEMINI_HOME으로 옮겼으면 그 폴더). 지금은 **보기만** 해요 — 폰에서 다시 켜기·저절로 살리기는 아직 없어요.
+- 보는 것: ① **agy가 켜져 있는지**(30초마다 프로세스 이름 `agy.exe` — 명령줄은 안 읽음) ② **대화**(최근 7일 대화 기록 파일의 이름(번호)과 마지막으로 쓰인 시각만 — 파일 내용은 안 엶 · agy가 켜져 있고 2분 안에 기록이 바뀐 대화 = 「일하는 중」, 그 밖엔 「쉬는 중」 · 폴더 이름은 `cache\last_conversations.json`에서 폴더마다 마지막 대화만) ③ **예약 작업(자동화)**(`.gemini\config\sidecars\<id>\sidecar.json`에서 schedule 종류의 cron·켜짐만 — 부탁 글·설명은 안 실음 · 예정 시각 뒤 15분 안에 대화 기록이 새로 생기거나 바뀌면 「돎」, 아니면 「놓침」 — 그때 PC 대기·꺼짐·agy 꺼짐을 까닭으로).
+- **안 읽는 것**: `oauth_creds.json`·`google_accounts.json`(구글 로그인) · `cli.log`·`log\*.log`(구글 메일이 찍혀 있음) · 대화 기록 `.db` 내용 · agy 프로세스의 명령줄(한 번 실행 때 부탁 글이 들어 있음).
+- 화면: 홈 「내 AI」에 Antigravity 줄(AI가 셋 이상이고 모두 정상이면 머리글 「AI 작업 N개 모두 잘 돌아요」) · 놓친 예약 작업이 있으면 홈에 큰 카드 + 「PC에서 하는 법 보기」(터미널에서 agy 다시 켜기) · AI 탭 › Antigravity(대화 · 예약 작업 · 사용 한도 「아직 몰라요」). Antigravity 예약 작업은 Claude·ChatGPT 예약 작업 목록과 섞지 않아요.
+- 알림: 「Antigravity가 꺼져 있어서 예약 작업을 놓쳤어요」(사건 `sched_missed`, detail.app = antigravity · 「예약 작업」 스위치) · 「PC는 켜졌는데 Antigravity는 아직 꺼져 있어요」(켜 둔 예약 작업이 있을 때만 · PC가 켜진 뒤에도 agy가 안 켜졌을 때 — 사건 `ag_app_down` detail.boot). 그 밖의 agy 꺼짐은 기록만(터미널을 닫는 건 흔한 일이라).
+- 아직 못 하는 것: 「대화가 30분째 멈춤」(agy의 진짜 실행 상태는 PC 안 창구에 열쇠가 있어야 물을 수 있어 — 파일 시각만으로는 「끝남」과 「멈춤」을 못 가름) · 사용 한도 · 예약 작업 cron의 CRON_TZ(지금은 PC 시간대로 셈) · 예약 작업을 켜고 끈 상태를 어디에 적는지 확인 전(enabled·disabled·paused·status 칸을 봄).
+- 제대로 도나: `%USERPROFILE%\.homebase\agy-state.json`(꺼진 시각·작업마다 처음 본 때·지난 결과) · agent.log의 `agy` 줄.
+
 ### 세션별 승인 방식 꼬리표 · Codex 점검표 (0.10.25 뒤)
 - **승인 방식**: AI 작업의 세션·ChatGPT 대화마다 얼마나 자주 묻는지를 이름 옆 꼬리표로 보여 줘요. **이름은 그 앱의 실제 메뉴 이름 그대로, 폰 언어(한·영·일)로**(두 앱 글자표에서 꺼낸 값):
   - Claude(Code 탭 입력창 아래 모드): 「수동」 Manual 手動(파랑) · 「편집 수락」 Accept edits 編集を承認(파랑) · 「플랜」 Plan プラン(회색) · 「자동」 Auto 自動(회색) · 「권한 무시」 Bypass permissions 権限をバイパス(빨강).

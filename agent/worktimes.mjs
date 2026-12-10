@@ -74,7 +74,7 @@ export function busiest(list) {
 export function workReport(list, { K, hours, end = Date.now() }) {
   const p2 = (n) => String(n).padStart(2, "0"), at = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
   const len = (a, b) => { const m = Math.round((Date.parse(b) - Date.parse(a)) / 60e3); return m >= 60 ? Math.round(m / 6) / 10 + K("시간", "h") : m + K("분", "min"); };
-  const app = (x) => (x.app === "codex" ? "ChatGPT" : "Claude Code");
+  const app = (x) => (x.app === "codex" ? "ChatGPT" : x.app === "antigravity" ? "Antigravity" : "Claude Code");
   const out = [K(`기간: 최근 ${hours}시간 · 이 PC 시간 · 세션·대화 ${list.length}개(처음 기록 ~ 마지막 기록 — 그 사이 쉬었을 수 있어요)`, `Range: last ${hours} h · this PC's time · ${list.length} sessions/chats (first ~ last record — they may have paused in between)`)];
   if (!list.length) { out.push(K("이 기간엔 기록된 세션·대화가 없어요.", "No sessions or chats were recorded in this range.")); return out; }
   const b = busiest(list);
