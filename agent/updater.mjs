@@ -34,6 +34,17 @@ export function cmpVer(a, b) {
   for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] ?? -1) - (y[i] ?? -1); if (d) return d < 0 ? -1 : 1; }
   return 0;
 }
+// 같은 폴더 파일 불러오기(./x.mjs · ./x.json)가 모두 있는지 — 없으면 새 판이 켜지자마자 「모듈 없음」으로 꺼짐
+// read(name) → 글(없으면 null) · have: 있을 파일 이름 모음 → [[없는 파일, 부르는 파일], …]
+export function missingImports(read, names, have) {
+  const out = [], re = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["'`]\.\/([^"'`]+)["'`]/g;
+  for (const n of names) {
+    if (!/\.mjs$/.test(n)) continue;
+    const src = String(read(n) || "").replace(/^\s*\/\/.*$/gm, "");
+    for (let m; (m = re.exec(src)); ) if (!have.has(m[1])) out.push([m[1], n]);
+  }
+  return out;
+}
 export const devHash = (id) => crypto.createHash("sha256").update("stage|" + String(id || "")).digest("hex").slice(0, 16);
 export async function checkUpdate({ appDir, relayUrl, deviceId = null, skillDir = null, fetchImpl = fetch, nodePath = process.execPath, log = () => {}, now = Date.now() }) {
   const localManPath = path.join(appDir, "manifest.json");
@@ -82,6 +93,9 @@ export async function checkUpdate({ appDir, relayUrl, deviceId = null, skillDir 
       const r = spawnSync(nodePath, ["--check", path.join(stage, name)], { encoding: "utf8", windowsHide: true });
       if (r.status !== 0) return { status: "error", why: "문법 오류: " + name };
     }
+    // 빠진 파일 — 새 판의 .mjs가 부르는 같은 폴더 파일이 판 목록에 없으면 적용 안 함(옛 판이 계속 돎)
+    const names = Object.keys(remote.files), miss = missingImports((n) => { try { return fs.readFileSync(changed.includes(n) ? path.join(stage, n) : path.join(appDir, n), "utf8"); } catch { return null; } }, names, new Set(names));
+    if (miss.length) return { status: "error", why: "판 목록에 빠진 파일: " + miss.map(([t, by]) => t + "(" + by + ")").slice(0, 3).join(", ") + " — 적용 안 함", from: local.version, to: remote.version };
     // 한꺼번에 교체 — .mjs는 맨 나중(에이전트가 다시 켜질 때 나머지가 이미 새 판이도록)
     const order = changed.slice().sort((a, b) => (a.endsWith(".mjs") ? 1 : 0) - (b.endsWith(".mjs") ? 1 : 0));
     for (const name of order) fs.copyFileSync(path.join(stage, name), path.join(appDir, name));
