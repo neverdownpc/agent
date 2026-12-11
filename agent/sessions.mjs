@@ -183,7 +183,7 @@ export function waitAnswerSince(j, ts) {
 }
 // 세션 상태 지문 — 폰에 보이는 상태가 바뀌었는지(작업 중↔차례 끝↔대답·승인 기다림↔멈춤, 폰 연결 끊김). 작업 중 계속 바뀌는 마지막 활동 시각은 안 넣음(그때마다 보내지 않게)
 export function sessionSig(list) {
-  return (Array.isArray(list) ? list : []).map((s) => [s.session, s.state, /^waiting/.test(String(s.state)) ? s.since : "", s.rcLost ? 1 : 0].join(":")).sort().join("|");
+  return (Array.isArray(list) ? list : []).map((s) => [s.session, s.state, /^waiting/.test(String(s.state)) ? s.since : "", s.rcLost ? 1 : 0, s.pcWait || ""].join(":")).sort().join("|");
 }
 // openRequests: Map(local 세션 번호 → 승인 요청 시각) — Claude 앱 기록에서 응답 없이 열려 있는 승인 요청
 // life: app-life.mjs의 readAppLife 결과(Claude 앱이 다시 켜진 일) — 폰 연결이 다시 안 붙은 세션 표시(rcLost)
@@ -237,7 +237,7 @@ export function readAppSessions(openRequests = new Map(), life = null, ry = null
       link: linkOf(j),
       task: j.scheduledTaskId ? String(j.scheduledTaskId).replace(/[^\w.-]/g, "").slice(0, 40) || null : null,
       src: "app",
-      _uf: Number(j.latestUserFrameAt) || 0, _lid: String(j.sessionId), // 정전 뒤 이어서(powerstop.mjs)가 씀 — PC 안에서만(밑줄은 서버로 안 감)
+      _uf: Number(j.latestUserFrameAt) || 0, _lid: String(j.sessionId), _realAt: Number(ts.realAt) || 0, // 정전 뒤 이어서(powerstop.mjs)가 씀 — PC 안에서만(밑줄은 서버로 안 감)
       ...(rcLost ? { rcLost: true, rcLostSince: new Date(memLost || life.startAt).toISOString(), localId: String(j.sessionId), ...(memLost ? { rcLostBy: "mem" } : {}) } : {}), // 번호 전체는 끊긴 세션만(다시 붙이기용)
       ...(rcBackBy ? { rcBackBy } : {}),
       ...(auth ? { auth, _localId: String(j.sessionId) } : {}), // 로그인 만료 — 시각은 서버로, 번호 전체는 PC 안에서만(도우미 「다시 시도」가 hb login-stalled로 찾음)

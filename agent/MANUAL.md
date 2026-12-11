@@ -422,6 +422,15 @@ everdownpcSKILL.md` |
 - 아직 못 하는 것: 「대화가 30분째 멈춤」(agy의 진짜 실행 상태는 PC 안 창구에 열쇠가 있어야 물을 수 있어 — 파일 시각만으로는 「끝남」과 「멈춤」을 못 가름) · 사용 한도 · 예약 작업 cron의 CRON_TZ(지금은 PC 시간대로 셈) · 예약 작업을 켜고 끈 상태를 어디에 적는지 확인 전(enabled·disabled·paused·status 칸을 봄).
 - 제대로 도나: `%USERPROFILE%\.homebase\agy-state.json`(꺼진 시각·작업마다 처음 본 때·지난 결과) · agent.log의 `agy` 줄.
 
+### 폰 연결 끊김 알림 두 개 · 「중지됨」 (0.11.63)
+- 읽는 곳: Claude 앱 기록 `%LOCALAPPDATA%\Claude\logs\remote-control.log`의 **상태 줄만**(끝 300KB · 1분마다). 오류 글·주소·계정·환경 번호·도구 이름·명령·창 이름·대화 글은 꺼내지 않아요. 기록 형식을 못 읽으면 아무것도 판단하지 않아요.
+- **① 폰에서 이 PC에 안 닿아요**: PC는 켜져 있고 NeverDownPC도 소식을 보내는데, Claude의 폰 연결(Remote Control)이 PC 전체로 **10분 넘게 offline**이면 폰 알림 「<PC> — 폰에서 이 PC에 안 닿아요」 / 「N분째 Remote Control이 끊겨 있어요. PC는 켜져 있어요.」(사건 `rc_offline` · 「하던 중 멈춤」 스위치 · 같은 PC 하루 2번 · 밤 조용히면 카드만). 홈 맨 위 살리기 카드(단추 없음 — 켜진 Claude 앱을 닫고 다시 켜는 건 저절로 살리기 목록 밖) · 펼치기에 하는 법 2줄(보통 네트워크가 돌아오면 저절로 다시 붙음 · 30분 넘게 그대로면 PC에서 Claude 앱을 껐다 켜기). 다시 붙으면 알림 없이 홈에 조용한 한 줄 「✓ 폰 연결이 돌아왔어요 · N분 끊김 (시각~시각)」(그날 안 · 사건 `rc_online`).
+  - 판단 안 함: PC 잠듦(`suspend: polling stopped` 뒤) · Claude 앱이 꺼짐 · 앱이 막 다시 켜짐(5분 안 — 「앱 다시 켜진 뒤 끊김」 알림이 맡음) · 등록 중(pending) · PC 소식이 끊김(「PC 끊김」 알림이 맡음) · Remote Control을 안 켠 PC(intent default · off).
+- **② PC 화면에서 확인을 기다려요**: 기록에 「turn not moving … may be waiting on this computer」가 찍힌 세션이 **5분 넘게** 그대로면 AI 탭 세션 줄이 주황 「PC 확인」 · 「PC 화면에서 확인을 기다려요 · N분째」 + 펼치기(윈도 보안 창·열쇠 저장 창 같은 게 떠 있는지 · 폰에서는 누를 수 없음 · 오래 걸리는 작업일 수도 있음). 폰 알림 한 번 「<PC> · <폴더> — PC 화면에서 확인을 기다려요」(사건 `pc_prompt_wait` · 「기다림」 스위치 · 세션마다 한 번 · 「이름 보이기」 켰으면 세션 제목). 「stalled turn moving again」·세션 멈춤·대화 기록이 다시 움직이면 지워요. 이 세션은 「하던 중 멈춤」 알림을 따로 안 내요. Claude 승인 대기(「승인이 필요해요」)와는 다른 것 — Claude 밖, 윈도 쪽 창이에요. NeverDownPC는 그 창을 대신 누르지 않아요.
+- **③ 「중지됨」**: Claude 앱은 4시간 넘게 안 쓴 Remote Control 세션을 쉬게 해요(기록 「idle sweep」 · 「stopping session (idle)」). 폰 Claude 앱엔 「중지됨」으로 보이지만 고장이 아니라 **폰에서 말을 보내면 다시 이어져요**. NeverDownPC는 이걸 끊김으로 세지 않고, AI 탭 끝난 세션 목록에 회색 「중지됨」 · 「쉬는 중 · 4시간 넘게 안 써서 Claude가 쉬게 함」 + ⓘ만 보여요(새 서버 값 없이 — 폰 링크가 있고 4시간 넘게 안 쓴 쉬는 세션). Claude 앱이 다시 켜진 뒤 폰 연결이 안 돌아온 세션(「Remote Control 끊김」)은 그대로 따로 셈해요.
+- 서버로 가는 것: PC 폰 연결 상태 종류(serving·offline·off)·그 시각·까닭 종류(network·server·other) — 지금 상태에만 · 사건 `rc_offline`·`rc_online`(시각·분) · 세션의 「PC 확인 기다림」 시작 시각(`pcWait`) · 사건 `pc_prompt_wait`(프로젝트 폴더 이름·분 — 「서버도 못 읽게」 켠 PC는 표식).
+- 제대로 도나: `hb sent`의 `agents.rcServe`(Remote Control을 켠 PC만 — 잠듦·앱 꺼짐이면 없음) · 세션의 `pcWait` · agent.log의 `rclog`·`pcwait` 오류 줄(있으면 Claude 앱 판이 바뀌어 기록 모양이 달라진 것 — 읽는 줄은 `agent/rc-log.mjs`).
+
 ### 세션별 승인 방식 꼬리표 · Codex 점검표 (0.10.25 뒤)
 - **승인 방식**: AI 작업의 세션·ChatGPT 대화마다 얼마나 자주 묻는지를 이름 옆 꼬리표로 보여 줘요. **이름은 그 앱의 실제 메뉴 이름 그대로, 폰 언어(한·영·일)로**(두 앱 글자표에서 꺼낸 값):
   - Claude(Code 탭 입력창 아래 모드): 「수동」 Manual 手動(파랑) · 「편집 수락」 Accept edits 編集を承認(파랑) · 「플랜」 Plan プラン(회색) · 「자동」 Auto 自動(회색) · 「권한 무시」 Bypass permissions 権限をバイパス(빨강).
