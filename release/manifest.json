@@ -1,5 +1,5 @@
 {
- "version": "20261211T0404",
+ "version": "20261213T0558",
  "files": {
   "agent.mjs": "901785174c213d99aca726fa13f6bc1e64e89e4758c23d077dff462e56e66d97",
   "store.mjs": "40ea1a026b7b92a8508f7747d2371d6b9f5cc44d64449fc535d687291a762c1a",
@@ -75,12 +75,6 @@
  "boot": {
   "i.ps1": "e255feb9953e440cc869ecac42e671b4b3ad2e1eb4fb0f7b8d1aaf56ca372818",
   "install-text.json": "75a85f47f44d7375e565bce23f62e97dad500376c49a82030706e121fa3ad7f3"
- },
- "stage": {
-  "until": "2026-12-12T04:04:22.651Z",
-  "devs": [
-   "c9a146fb015c9467"
-  ]
  },
  "backupPub": {
   "x": "INLs_COc2x-Y3K_K2mAIgtXLN9B9aPgen2FvyWYC4Xs",
