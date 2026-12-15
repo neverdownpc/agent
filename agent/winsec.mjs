@@ -21,7 +21,8 @@ const arr = (v) => (Array.isArray(v) ? v : v && typeof v === "object" ? [v] : []
 export function winsecPick(raw, now = Date.now()) {
   if (!raw || raw.ok !== true) return { s: "unknown", handledAt: null };
   const det = arr(raw.det).filter((d) => d && Number.isFinite(Date.parse(d.at)) && now - Date.parse(d.at) <= DAY30);
-  const threat = Number(raw.active) > 0 || det.some((d) => WS_PENDING.includes(Number(d.st)) || Number(d.ex) === 3); // ex 3 = Executing
+  // ex 3 = Executing — 행동 감지(Behavior:)는 처리(4 Removed 등)가 끝나도 ex를 3으로 남김 → 처리 성공한 찾음의 ex는 안 봄
+  const threat = Number(raw.active) > 0 || det.some((d) => WS_PENDING.includes(Number(d.st)) || (Number(d.ex) === 3 && !(WS_HANDLED.includes(Number(d.st)) && d.done !== false)));
   const handled = det.filter((d) => WS_HANDLED.includes(Number(d.st))).map((d) => Date.parse(d.at));
   const handledAt = handled.length ? new Date(Math.max(...handled)).toISOString() : null;
   const s = threat ? "threat" : raw.rt === false && raw.other !== true ? "off" : "ok";
