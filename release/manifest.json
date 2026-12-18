@@ -1,7 +1,7 @@
 {
- "version": "20261218T0748",
+ "version": "20261218T0806",
  "files": {
-  "agent.mjs": "77ab5790fd974cf36727ba87d891a4af859d16789b0a74680a09ef2143019d14",
+  "agent.mjs": "3356753f8029ddba054849e3c2f606fd5e2dbcbfab894498bf2adf9a0c52c6ab",
   "store.mjs": "40ea1a026b7b92a8508f7747d2371d6b9f5cc44d64449fc535d687291a762c1a",
   "auto.mjs": "a3a33ed145c41cecfd5ae00bac50528f1036f43c0214ac0d5b6403c041685138",
   "peer.mjs": "b45f1fb5cd51c7af0ee6c671f6002da45e97ffeef101585ab501203dbfd39ac1",
@@ -70,15 +70,15 @@
   "awake.ps1": "665db0781e6e55fcd4148bd286e6dbc3ca84ed7dcf3b226ef394b35481f5f26a",
   "uninstall.ps1": "8691c314091d10cb728aee405078c5d3bdfa632e6b8f5cd56a94a07c323090b5",
   "SKILL.md": "4989694467a1c08532a3a4b974fcbbc2a957394e04e8f34274af4ed31d4d6aef",
-  "MANUAL.md": "28656d9d0b52a0101dd0bf54512d83a90bd4c3b0863e3e7cec22bb6d8592f5e3",
-  "MANUAL.en.md": "e89f1fa11ed4eebd62247e7b709bcc2c6f48ed6b736081cbcde7579ccd7d647f"
+  "MANUAL.md": "93861ceac0815dc3d10bcea9da78d1364f6924d9f1323fa350595410e30a94da",
+  "MANUAL.en.md": "7a79d667b47f74b206f72ea69bd81752919d6e50d4301b5f855ff240fe2c449d"
  },
  "boot": {
   "i.ps1": "e255feb9953e440cc869ecac42e671b4b3ad2e1eb4fb0f7b8d1aaf56ca372818",
   "install-text.json": "75a85f47f44d7375e565bce23f62e97dad500376c49a82030706e121fa3ad7f3"
  },
  "stage": {
-  "until": "2026-12-19T07:48:24.723Z",
+  "until": "2026-12-19T08:06:48.802Z",
   "devs": [
    "c9a146fb015c9467"
   ]
