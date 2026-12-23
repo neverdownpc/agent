@@ -24,7 +24,7 @@ This is the Windows program that [NeverDownPC](https://neverdownpc.com) installs
 
 The code here is **exactly the files the installer puts on your PC** — the same bytes as the signed install bundle. You can read every line of what runs on your computer.
 
-Version: **0.11.67** · install bundle `20261220T0810`
+Version: **0.11.67** · install bundle `20261223T1303`
 
 ## What it does
 
